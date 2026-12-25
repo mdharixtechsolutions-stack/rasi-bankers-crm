@@ -1,0 +1,11 @@
+{
+  "appId": "com.ramalingambanks.crm",
+  "appName": "Rasibakers",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "url": "https://rlbankers.harixtechsolutions.com",
+    "androidScheme": "https",
+    "cleartext": false
+  }
+}
