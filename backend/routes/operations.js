@@ -50,6 +50,7 @@ function getLiveGoldRateForPurity(purityKarat, goldRates) {
   const purity = String(purityKarat || '22K').toUpperCase();
   if (purity.includes('24')) return Number(goldRates?.rate24k || 7850);
   if (purity.includes('18')) return Number(goldRates?.rate18k || 5890);
+  if (purity.includes('SILVER')) return Number(goldRates?.silverRatePerGram ?? Number(goldRates?.silverRate10g || 960) / 10);
   return Number(goldRates?.rate22k || 7200);
 }
 

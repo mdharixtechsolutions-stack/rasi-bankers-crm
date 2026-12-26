@@ -5,6 +5,14 @@
 import { getStore } from '../db.js';
 import { computeTopUpEligibility, computeMarginCallShortfall } from '../services/calculationService.js';
 
+function getLiveRateForPledge(pledge, store) {
+  const purity = String(pledge?.purity_karat || '22K').toUpperCase();
+  if (purity.includes('SILVER')) return Number(store.goldRates?.silverRatePerGram ?? Number(store.goldRates?.silverRate10g || 960) / 10);
+  if (purity.includes('24')) return Number(store.goldRates?.rate24k || 7850);
+  if (purity.includes('18')) return Number(store.goldRates?.rate18k || 5890);
+  return Number(store.goldRates?.rate22k || 7200);
+}
+
 /**
  * Controller to validate and compute Top-Up preview
  */
@@ -18,7 +26,7 @@ export function getTopUpPreview(req, res) {
     }
 
     const { rate_per_gram, ltv_percent } = req.query;
-    const rate = Number(rate_per_gram) || Number(store.goldRates?.rate22k || 7500);
+    const rate = Number(rate_per_gram) || getLiveRateForPledge(pledge, store);
     const ltv = Number(ltv_percent) || Number(pledge.ltv_percent || 75);
     const netWeight = Number(pledge.net_weight || 0);
     const currentPrincipal = Number(pledge.current_principal_balance ?? pledge.loan_amount ?? 0);
@@ -47,7 +55,7 @@ export function getMarginCallPreview(req, res) {
     }
 
     const { current_rate_per_gram, safe_ltv_cap } = req.query;
-    const rate = Number(current_rate_per_gram) || Number(store.goldRates?.rate22k || 7500);
+    const rate = Number(current_rate_per_gram) || getLiveRateForPledge(pledge, store);
     const cap = Number(safe_ltv_cap) || Number(store.goldRates?.safeLtvThreshold || 75);
     const netWeight = Number(pledge.net_weight || 0);
     const currentPrincipal = Number(pledge.current_principal_balance ?? pledge.loan_amount ?? 0);

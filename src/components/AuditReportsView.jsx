@@ -19,7 +19,7 @@ import {
   exportToPDF
 } from '../utils/exportUtils.js';
 
-const PURITY_OPTIONS = ['24K', '22K/916', '20K', '18K'];
+const PURITY_OPTIONS = ['24K', '22K/916', '20K', '18K', 'Silver'];
 const CONDITION_OPTIONS = [
   'Good / Intact',
   'Slight Wear',
@@ -35,6 +35,7 @@ const AUDIT_STATUS_OPTIONS = [
 
 function normalizePurityKey(raw) {
   const s = String(raw || '22K').toUpperCase();
+  if (s.includes('SILVER')) return 'SILVER';
   if (s.includes('24')) return '24K';
   if (s.includes('20')) return '20K';
   if (s.includes('18')) return '18K';
@@ -46,6 +47,7 @@ function getRateForPurity(purity, goldRates) {
   const r22 = Number(goldRates?.rate22k) || 7200;
   const r18 = Number(goldRates?.rate18k) || Math.round((r22 * 18) / 22);
   const key = normalizePurityKey(purity);
+  if (key === 'SILVER') return Number(goldRates?.silverRatePerGram ?? Number(goldRates?.silverRate10g || 960) / 10);
   if (key === '24K') return r24;
   if (key === '20K') return Math.round((r22 * 20) / 22);
   if (key === '18K') return r18;

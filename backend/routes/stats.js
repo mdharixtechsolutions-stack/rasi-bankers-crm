@@ -103,7 +103,9 @@ router.get('/', (req, res) => {
           ? Number(goldRates.rate18k || 5890)
           : purity.includes('17')
             ? Number(goldRates.rate17k || Math.round(Number(goldRates.rate24k || 7850) * (17 / 24)))
-          : Number(goldRates.rate22k || 7200);
+            : purity.includes('SILVER')
+              ? Number(goldRates.silverRatePerGram ?? Number(goldRates.silverRate10g || 960) / 10)
+              : Number(goldRates.rate22k || 7200);
       const liveVal = Math.round(Number(p.net_weight || 0) * liveRate);
       const principal = Number(p.current_principal_balance ?? p.loan_amount ?? 0);
       const liveLtv = liveVal > 0 ? Number(((principal / liveVal) * 100).toFixed(1)) : 0;

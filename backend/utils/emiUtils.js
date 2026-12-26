@@ -28,14 +28,17 @@ export function buildEmiSchedule({
   const r = Math.max(0, Number(monthlyRatePercent) || 0) / 100;
   const emi = calculateMonthlyEmi(P, monthlyRatePercent, n);
 
-  const baseDate = new Date(startDate || new Date().toISOString().split('T')[0]);
+  const startIso = String(startDate || new Date().toISOString().split('T')[0]).slice(0, 10);
+  const [startYear, startMonth, startDay] = startIso.split('-').map(Number);
   let balance = P;
   const schedule = [];
 
   for (let i = 1; i <= n; i++) {
-    const dueObj = new Date(baseDate);
-    dueObj.setMonth(dueObj.getMonth() + i);
-    const dueDateStr = dueObj.toISOString().split('T')[0];
+    const monthIndex = startMonth - 1 + i;
+    const dueYear = startYear + Math.floor(monthIndex / 12);
+    const dueMonth = ((monthIndex % 12) + 12) % 12;
+    const maxDay = new Date(Date.UTC(dueYear, dueMonth + 1, 0)).getUTCDate();
+    const dueDateStr = `${dueYear}-${String(dueMonth + 1).padStart(2, '0')}-${String(Math.min(startDay, maxDay)).padStart(2, '0')}`;
 
     const interestPart = Math.round(balance * r);
     let principalPart = i === n ? Math.round(balance) : Math.max(0, emi - interestPart);

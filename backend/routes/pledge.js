@@ -144,19 +144,25 @@ router.post(
 // GET live gold rates
 router.get('/gold-rates', (req, res) => {
   const store = getStore();
-  res.json(store.goldRates);
+  const rates = store.goldRates || {};
+  const silverRatePerGram = Number(rates.silverRatePerGram ?? Number(rates.silverRate10g || 960) / 10);
+  res.json({ ...rates, silverRatePerGram, silverRate10g: silverRatePerGram * 10 });
 });
 
 // PUT update live gold & silver benchmark rates (preserves previous rates for market-drop & LTV alerts)
 router.put('/gold-rates', requirePermission(['masters', 'settings']), (req, res) => {
-  const { rate24k, rate22k, rate18k, silverRate10g, safeLtvThreshold } = req.body || {};
+  const { rate24k, rate22k, rate18k, silverRatePerGram, silverRate10g, safeLtvThreshold } = req.body || {};
   const store = getStore();
   const prev = store.goldRates || {};
 
   const next24 = rate24k !== undefined && Number(rate24k) > 0 ? Number(rate24k) : Number(prev.rate24k || 7850);
   const next22 = rate22k !== undefined && Number(rate22k) > 0 ? Number(rate22k) : Number(prev.rate22k || 7200);
   const next18 = rate18k !== undefined && Number(rate18k) > 0 ? Number(rate18k) : Number(prev.rate18k || 5890);
-  const nextSilver = silverRate10g !== undefined && Number(silverRate10g) > 0 ? Number(silverRate10g) : Number(prev.silverRate10g || 960);
+  const previousSilverPerGram = Number(prev.silverRatePerGram ?? Number(prev.silverRate10g || 960) / 10);
+  const submittedSilverPerGram = silverRatePerGram !== undefined
+    ? Number(silverRatePerGram)
+    : silverRate10g !== undefined ? Number(silverRate10g) / 10 : previousSilverPerGram;
+  const nextSilverPerGram = submittedSilverPerGram > 0 ? submittedSilverPerGram : previousSilverPerGram;
   const nextSafeLtv =
     safeLtvThreshold !== undefined && Number(safeLtvThreshold) >= 40 && Number(safeLtvThreshold) <= 95
       ? Number(safeLtvThreshold)
@@ -166,19 +172,23 @@ router.put('/gold-rates', requirePermission(['masters', 'settings']), (req, res)
   if (next24 !== Number(prev.rate24k)) prev.previousRate24k = Number(prev.rate24k || next24);
   if (next22 !== Number(prev.rate22k)) prev.previousRate22k = Number(prev.rate22k || next22);
   if (next18 !== Number(prev.rate18k)) prev.previousRate18k = Number(prev.rate18k || next18);
-  if (nextSilver !== Number(prev.silverRate10g)) prev.previousSilverRate10g = Number(prev.silverRate10g || nextSilver);
+  if (nextSilverPerGram !== previousSilverPerGram) {
+    prev.previousSilverRatePerGram = previousSilverPerGram;
+    prev.previousSilverRate10g = previousSilverPerGram * 10;
+  }
 
   prev.rate24k = next24;
   prev.rate22k = next22;
   prev.rate18k = next18;
-  prev.silverRate10g = nextSilver;
+  prev.silverRatePerGram = nextSilverPerGram;
+  prev.silverRate10g = nextSilverPerGram * 10;
   prev.safeLtvThreshold = nextSafeLtv;
   prev.updatedAt = new Date().toISOString();
 
   if (!Array.isArray(prev.rateHistory)) prev.rateHistory = [];
   const todayStr = new Date().toISOString().split('T')[0];
   const existingIdx = prev.rateHistory.findIndex((r) => r.date === todayStr);
-  const histEntry = { date: todayStr, rate24k: next24, rate22k: next22, rate18k: next18, silverRate10g: nextSilver };
+  const histEntry = { date: todayStr, rate24k: next24, rate22k: next22, rate18k: next18, silverRatePerGram: nextSilverPerGram, silverRate10g: nextSilverPerGram * 10 };
   if (existingIdx !== -1) prev.rateHistory[existingIdx] = histEntry;
   else prev.rateHistory.push(histEntry);
   if (prev.rateHistory.length > 14) prev.rateHistory = prev.rateHistory.slice(-14);
@@ -254,7 +264,7 @@ function buildEnrichedPledge(pledge, store) {
       : purityUpper.includes('17')
         ? Number(store.goldRates?.rate17k || Math.round(Number(store.goldRates?.rate24k || 7850) * (17 / 24)))
       : purityUpper.includes('SILVER')
-        ? Math.round(Number(store.goldRates?.silverRate10g || 960) / 10)
+        ? Number(store.goldRates?.silverRatePerGram ?? Number(store.goldRates?.silverRate10g || 960) / 10)
         : Number(store.goldRates?.rate22k || 7200);
   const liveMarketValuation = Math.round(activeNetWeight * liveRatePerGram);
   const currentPrincipal = Number(pledge.current_principal_balance ?? pledge.loan_amount ?? 0);
@@ -546,7 +556,7 @@ router.post('/', (req, res) => {
       : Math.max(0, gross - stone);
 
     const purityUpper = String(purity_karat || '').toUpperCase();
-    const silverRatePerGram = Math.round(Number(store.goldRates?.silverRate10g || 960) / 10);
+    const silverRatePerGram = Number(store.goldRates?.silverRatePerGram ?? Number(store.goldRates?.silverRate10g || 960) / 10);
     const rate17k = Math.round((Number(store.goldRates?.rate22k || 7200) * 17) / 22);
     const goldRate =
       Number(market_rate_per_gram) ||
@@ -1749,7 +1759,7 @@ router.post('/:id/topup', requireCrudPermission('pledge', 'edit'), (req, res) =>
       : purityUpper.includes('18')
         ? Number(store.goldRates?.rate18k || 6150)
         : purityUpper.includes('SILVER')
-          ? Math.round(Number(store.goldRates?.silverRate10g || 960) / 10)
+          ? Number(store.goldRates?.silverRatePerGram ?? Number(store.goldRates?.silverRate10g || 960) / 10)
           : Number(store.goldRates?.rate22k || 7500);
 
     const parsedRate = Number(current_rate_per_gram);
@@ -1942,7 +1952,7 @@ router.post('/:id/margin-adjustment', requireCrudPermission(['pledge', 'action_l
       : purityUpper.includes('18')
         ? Number(store.goldRates?.rate18k || 6150)
         : purityUpper.includes('SILVER')
-          ? Math.round(Number(store.goldRates?.silverRate10g || 960) / 10)
+          ? Number(store.goldRates?.silverRatePerGram ?? Number(store.goldRates?.silverRate10g || 960) / 10)
           : Number(store.goldRates?.rate22k || 7500);
 
     const evalRate = Number(current_rate_per_gram) > 0 ? Number(current_rate_per_gram) : liveRate;

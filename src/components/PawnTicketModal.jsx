@@ -338,7 +338,6 @@ export default function PawnTicketModal({
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [lightboxImage, setLightboxImage] = useState(null);
   const [printLang, setPrintLang] = useState('en');
-  const [googleTranslateReady, setGoogleTranslateReady] = useState(false);
   const [activeReceiptModal, setActiveReceiptModal] = useState(null); // { bill, mode: 'edit' | 'cancel' | 'audit' }
   const [receiptFeedback, setReceiptFeedback] = useState('');
 
@@ -391,71 +390,8 @@ export default function PawnTicketModal({
   const canEditReceipt = canDo(authUser, ['pledge', 'bill_reports'], 'edit');
   const canCancelReceipt = canDo(authUser, ['pledge', 'bill_reports'], 'delete');
 
-  // Mount live Google Translate Element when Pledge Print tab is active
-  useEffect(() => {
-    if (activeMode !== 'pledge_print') return;
-
-    const initWidget = () => {
-      const container = document.getElementById('pledge360-google-translate');
-      if (!container) return;
-      if (window.google?.translate?.TranslateElement) {
-        container.innerHTML = '';
-        try {
-          new window.google.translate.TranslateElement(
-            {
-              pageLanguage: 'en',
-              includedLanguages: 'en,ta,hi,te,kn,ml,mr,gu,bn',
-              layout: window.google.translate.TranslateElement.InlineLayout?.SIMPLE || 0,
-              autoDisplay: false
-            },
-            'pledge360-google-translate'
-          );
-          setGoogleTranslateReady(true);
-        } catch {
-          // Fallback native translation switcher remains active
-        }
-      }
-    };
-
-    window.pledge360GoogleTranslateInit = initWidget;
-
-    if (window.google?.translate?.TranslateElement) {
-      initWidget();
-    } else {
-      const existingScript = document.getElementById('pledge360-google-translate-script');
-      if (!existingScript) {
-        const script = document.createElement('script');
-        script.id = 'pledge360-google-translate-script';
-        script.src = 'https://translate.google.com/translate_a/element.js?cb=pledge360GoogleTranslateInit';
-        script.async = true;
-        script.onerror = () => {
-          setGoogleTranslateReady(false);
-        };
-        document.body.appendChild(script);
-      }
-    }
-
-    return () => {
-      const container = document.getElementById('pledge360-google-translate');
-      if (container) {
-        container.innerHTML = '';
-      }
-    };
-  }, [activeMode]);
-
   const handleLanguageSwitch = (langCode) => {
     setPrintLang(langCode);
-    // Also drive Google Translate combo box when available so dynamic customer/item text translates too
-    try {
-      const gtSelect = document.querySelector('#pledge360-google-translate select.goog-te-combo') ||
-        document.querySelector('select.goog-te-combo');
-      if (gtSelect) {
-        gtSelect.value = langCode;
-        gtSelect.dispatchEvent(new Event('change'));
-      }
-    } catch {
-      // Native dictionary translation already applied
-    }
   };
 
   // Editable notice metadata for Interest Notice & Auction Notice
@@ -1979,7 +1915,7 @@ export default function PawnTicketModal({
                   </div>
 
                   {/* Row 1: Packet Meta + Borrower Details + Dual Photos (Customer Photo & Jewel Photo) */}
-                  <div className="grid grid-cols-12 gap-2.5 py-2 border-b border-slate-300 text-[10px]">
+                  <div className="grid grid-cols-12 gap-2.5 py-2 border-b border-slate-300 text-[10px] pledge360-ticket-details-row">
                     {/* Left: Packet & Borrower Info */}
                     <div className="col-span-12 sm:col-span-8 space-y-1.5">
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5">
@@ -2096,11 +2032,11 @@ export default function PawnTicketModal({
                   {/* Row 2: Compact Gold Ornaments Table + Financial Summary */}
                   <div className="grid grid-cols-12 gap-2.5 py-2 border-b border-slate-300 text-[10px]">
                     {/* Items Table */}
-                    <div className="col-span-12 sm:col-span-7 overflow-x-auto">
+                    <div className="col-span-12 pledge360-ticket-items-wrap">
                       <span className="text-[9px] uppercase font-bold text-slate-500 block mb-1">
                         {t.itemsTitle}
                       </span>
-                      <table className="w-full text-left border border-slate-300 text-[9.5px]">
+                      <table className={`w-full table-fixed text-left border border-slate-300 text-[9.5px] pledge360-ticket-items-table ${ticketPrintDesign.show_damage_condition ? 'has-damage' : ''}`}>
                         <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
                           <tr>
                             <th className="px-1.5 py-1">{t.sno}</th>
@@ -2173,6 +2109,7 @@ export default function PawnTicketModal({
                               )}
                               {t.totalWt}:
                             </td>
+                            <td className="px-1.5 py-1" aria-label="Quantity total not shown" />
                             <td className="px-1.5 py-1 text-right">{Number(loan.gross_weight || 0).toFixed(2)}g</td>
                             <td className="px-1.5 py-1 text-right">{Number(loan.stone_weight || 0).toFixed(2)}g</td>
                             <td className="px-1.5 py-1 text-right text-amber-950 font-black">
@@ -2185,7 +2122,7 @@ export default function PawnTicketModal({
                     </div>
 
                     {/* Financial Summary Box */}
-                    <div className="col-span-12 sm:col-span-5 bg-amber-50/70 border border-amber-200 rounded-lg p-2 space-y-1 font-mono text-[10px]">
+                    <div className="col-span-12 bg-amber-50/70 border border-amber-200 rounded-lg p-2 space-y-1 font-mono text-[10px] pledge360-ticket-financial-summary">
                       <div className="flex justify-between font-sans text-slate-700">
                         <span>{t.scheme}:</span>
                         <strong className="text-slate-900 truncate max-w-[140px]">
@@ -2297,7 +2234,7 @@ export default function PawnTicketModal({
 
             return (
               <div className="p-3 sm:p-5 bg-slate-50/60 space-y-3">
-                {/* Pledge Print Toolbar: Google Translate Widget + Instant Language Switcher (Hidden on Print) */}
+                {/* Pledge Print Toolbar: ticket-only language switcher (Hidden on Print) */}
                 <div className="print:hidden bg-white border border-slate-200 rounded-xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-2xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
@@ -2323,20 +2260,7 @@ export default function PawnTicketModal({
                     </div>
                   </div>
 
-                  {/* Live Google Translate Element Container (strictly isolated from React children) */}
-                  <div className="flex flex-wrap items-center gap-2.5 notranslate">
-                    <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                        Google Translate:
-                      </span>
-                      <div id="pledge360-google-translate" className="min-h-[22px] flex items-center" />
-                      {!googleTranslateReady && (
-                        <span className="text-[10px] text-slate-400 font-medium">
-                          Built-in 6-Lang Active
-                        </span>
-                      )}
-                    </div>
-
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <WhatsAppShareButton
                       phone={loan.customerPhone}
                       label="Share on WhatsApp"

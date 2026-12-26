@@ -47,7 +47,7 @@ export default function LoanTopUpModal({
   const liveGramRate = useMemo(() => {
     if (purity.includes('24')) return Number(goldRates?.rate24k || 8200);
     if (purity.includes('18')) return Number(goldRates?.rate18k || 6150);
-    if (purity.includes('SILVER')) return Number(goldRates?.silver_rate_per_kg || 92000) / 1000;
+    if (purity.includes('SILVER')) return Number(goldRates?.silverRatePerGram ?? Number(goldRates?.silverRate10g || 960) / 10);
     return Number(goldRates?.rate22k || 7500);
   }, [purity, goldRates]);
 

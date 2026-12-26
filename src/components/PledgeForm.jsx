@@ -5,6 +5,7 @@ import AiCustomerReviewPanel from './AiCustomerReviewPanel.jsx';
 import DateDDMMYYYYInput from './DateDDMMYYYYInput.jsx';
 import { formatDate, parseDateToISO } from '../utils/formatUtils.js';
 import { matchesBilingualSearch } from '../utils/indicTransliteration.js';
+
 import {
   applyCrmFontSize,
   getCrmFontSize,
@@ -65,6 +66,10 @@ import {
   validateCustomerIdentity
 } from '../utils/validationUtils.js';
 
+function localDateKey(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 export default function PledgeForm({
   customers = [],
   schemes = [],
@@ -102,7 +107,7 @@ export default function PledgeForm({
     window.addEventListener('pledge360:font-size-change', onFontChange);
     return () => window.removeEventListener('pledge360:font-size-change', onFontChange);
   }, []);
-  const [loanDate, setLoanDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [loanDate, setLoanDate] = useState(() => localDateKey());
   const [editDueDate, setEditDueDate] = useState(editingPledge?.due_date || '');
   const [editReason, setEditReason] = useState('');
 
@@ -257,7 +262,7 @@ export default function PledgeForm({
   const is17K = purityKarat.includes('17K');
   const isSilver = purityKarat.toLowerCase().includes('silver');
   const currentGoldRate = isSilver
-    ? Math.round((Number(goldRates?.silverRate10g || 960)) / 10)
+    ? Number(goldRates?.silverRatePerGram ?? Number(goldRates?.silverRate10g || 960) / 10)
     : is24K
       ? (goldRates?.rate24k || 7850)
       : is18K
@@ -498,7 +503,7 @@ export default function PledgeForm({
       emi = Math.round((P * r * factor) / (factor - 1));
     }
 
-    const baseIso = parseDateToISO(loanDate) || new Date().toISOString().split('T')[0];
+    const baseIso = parseDateToISO(loanDate) || localDateKey();
     const [by, bm, bd] = baseIso.split('-').map(Number);
     let balance = P;
     const schedule = [];
@@ -908,7 +913,7 @@ export default function PledgeForm({
         updated[index].item_type = jm.item_name;
         updated[index].purity = jm.standard_purity;
         const stdPurity = String(jm.standard_purity || '');
-        const isSilverItem = String(jm.category || '').toLowerCase() === 'silver' || stdPurity.toLowerCase().includes('silver');
+        const isSilverItem = String(jm.category || '').toLowerCase() === 'silver' || stdPurity.toLowerCase().includes('silver') || String(jm.item_name || '').toLowerCase().includes('silver');
         if (isSilverItem) {
           setPurityKarat(stdPurity.toLowerCase().includes('925') ? '925 Silver' : 'Normal Silver');
         } else if (purityKarat.toLowerCase().includes('silver')) {
@@ -2723,11 +2728,11 @@ export default function PledgeForm({
 
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2 text-xs">
               <div className="flex justify-between text-slate-600">
-                <span>Certified Net Gold Weight:</span>
+                <span>Certified Net {isSilver ? 'Silver' : 'Gold'} Weight:</span>
                 <span className="font-mono font-bold text-slate-900">{totalNetWeight.toFixed(3)}g</span>
               </div>
               <div className="flex justify-between text-slate-600">
-                <span>Gold Rate Applied:</span>
+                <span>{isSilver ? 'Silver' : 'Gold'} Rate Applied:</span>
                 <span className="font-mono font-bold text-amber-900">₹{currentGoldRate.toLocaleString()} / g</span>
               </div>
               <div className="flex justify-between text-slate-600 pt-1 border-t border-slate-100">
@@ -2829,8 +2834,8 @@ export default function PledgeForm({
             </h3>
 
             {/* Loan Date & Calculated Due Date */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 items-start gap-3">
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Loan Date (DD/MM/YYYY) *
                 </label>
@@ -2841,13 +2846,13 @@ export default function PledgeForm({
                   required
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block min-w-0 text-xs font-semibold text-slate-700">
                     Calculated Due Date
                   </label>
-                  <span className="text-[10px] text-slate-500">
-                    {loanRepaymentType === 'emi' ? `${emiTenureMonths} Mo EMI` : `${selectedScheme?.max_tenure_months || 12} Mo Scheme`}
+                  <span className="ml-2 shrink-0 whitespace-nowrap text-[10px] text-slate-500">
+                    {loanRepaymentType === 'emi' ? `${emiTenureMonths} Mo · EMI` : `${selectedScheme?.max_tenure_months || 12} Mo · Scheme`}
                   </span>
                 </div>
                 {isEditMode ? (
@@ -2857,7 +2862,7 @@ export default function PledgeForm({
                     className="w-full bg-amber-50/50 border border-amber-300 rounded-lg px-3 py-2 text-xs font-mono font-bold text-amber-950 focus:border-amber-500 focus:outline-none"
                   />
                 ) : (
-                  <div className="w-full bg-slate-100 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-extrabold text-slate-800 flex items-center justify-between">
+                  <div className="min-h-[38px] w-full bg-slate-100 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-extrabold text-slate-800 flex items-center justify-between gap-2">
                     <span>{computedDueDate ? formatDate(computedDueDate) : '—'}</span>
                     <span className="text-[10px] font-sans font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">Auto Synced</span>
                   </div>

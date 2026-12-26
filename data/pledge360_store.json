@@ -16,30 +16,36 @@
         "rate24k": 7960,
         "rate22k": 7300,
         "rate18k": 5970,
-        "silverRate10g": 975
+        "silverRate10g": 975,
+        "silverRatePerGram": 97.5
       },
       {
         "date": "2026-11-26",
         "rate24k": 7920,
         "rate22k": 7260,
         "rate18k": 5940,
-        "silverRate10g": 970
+        "silverRate10g": 970,
+        "silverRatePerGram": 97
       },
       {
         "date": "2026-11-27",
         "rate24k": 7850,
         "rate22k": 7200,
         "rate18k": 5890,
-        "silverRate10g": 960
+        "silverRate10g": 960,
+        "silverRatePerGram": 96
       },
       {
         "date": "2026-12-09",
         "rate24k": 8727,
         "rate22k": 8000,
         "rate18k": 6545,
-        "silverRate10g": 175
+        "silverRate10g": 175,
+        "silverRatePerGram": 17.5
       }
-    ]
+    ],
+    "silverRatePerGram": 17.5,
+    "previousSilverRatePerGram": 96
   },
   "schemes": [
     {
@@ -328,6 +334,26 @@
   ],
   "staffAttendance": [
     {
+      "id": 13,
+      "staff_id": 1,
+      "staff_code": "STF-01",
+      "full_name": "System Super Administrator",
+      "role": "Super Admin",
+      "branch_id": 1,
+      "branch_name": "Tiruvarur",
+      "date": "2026-12-26",
+      "month": "2026-12",
+      "status": "Present",
+      "check_in_time": "11:19",
+      "check_out_time": "",
+      "work_hours": 0,
+      "source": "auto_login",
+      "last_login_time": "12:14",
+      "remarks": "Auto-marked Present on first login (11:19 IST)",
+      "updated_by": "System (Auto Login)",
+      "updated_at": "2026-12-26T06:44:07.531Z"
+    },
+    {
       "id": 12,
       "staff_id": 1,
       "staff_code": "STF-01",
@@ -570,6 +596,44 @@
   ],
   "staffSalarySlips": [],
   "staffLoginLogs": [
+    {
+      "id": 64,
+      "staff_id": 1,
+      "staff_code": "STF-01",
+      "username": "admin",
+      "full_name": "System Super Administrator",
+      "role": "Super Admin",
+      "branch_id": 1,
+      "branch_name": "Tiruvarur",
+      "login_date": "2026-12-26",
+      "login_month": "2026-12",
+      "login_time": "12:14:07",
+      "login_at": "2026-12-26T06:44:07.531Z",
+      "source": "Web Browser",
+      "device": "Desktop (Google Chrome)",
+      "ip_address": "127.0.0.1",
+      "attendance_auto_marked": false,
+      "status": "success"
+    },
+    {
+      "id": 63,
+      "staff_id": 1,
+      "staff_code": "STF-01",
+      "username": "admin",
+      "full_name": "System Super Administrator",
+      "role": "Super Admin",
+      "branch_id": 1,
+      "branch_name": "Tiruvarur",
+      "login_date": "2026-12-26",
+      "login_month": "2026-12",
+      "login_time": "11:19:07",
+      "login_at": "2026-12-26T05:49:07.293Z",
+      "source": "Web Browser",
+      "device": "Desktop (Google Chrome)",
+      "ip_address": "127.0.0.1",
+      "attendance_auto_marked": true,
+      "status": "success"
+    },
     {
       "id": 62,
       "staff_id": 1,
