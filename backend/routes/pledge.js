@@ -157,7 +157,12 @@ router.get('/gold-rates', (req, res) => {
 
 // PUT update live gold & silver benchmark rates (preserves previous rates for market-drop & LTV alerts)
 router.put('/gold-rates', requirePermission(['masters', 'settings']), async (req, res) => {
-  const { rate24k, rate22k, rate18k, silverRatePerGram, safeLtvThreshold } = req.body || {};
+  const body = req.body || {};
+  const { rate24k, rate22k, rate18k, safeLtvThreshold } = body;
+  const submittedSilverRate = body.silverRatePerGram
+    ?? body.silver_rate
+    ?? body.silver_per_gram
+    ?? body.benchmark_silver_rate;
   const store = getStore();
   const prev = store.goldRates || {};
 
@@ -165,7 +170,7 @@ router.put('/gold-rates', requirePermission(['masters', 'settings']), async (req
   const next22 = rate22k !== undefined && Number(rate22k) > 0 ? Number(rate22k) : Number(prev.rate22k || 7200);
   const next18 = rate18k !== undefined && Number(rate18k) > 0 ? Number(rate18k) : Number(prev.rate18k || 5890);
   const previousSilverPerGram = Number(prev.silverRatePerGram || 96);
-  const submittedSilverPerGram = silverRatePerGram !== undefined ? Number(silverRatePerGram) : previousSilverPerGram;
+  const submittedSilverPerGram = submittedSilverRate !== undefined ? Number(submittedSilverRate) : previousSilverPerGram;
   const nextSilverPerGram = submittedSilverPerGram > 0 ? submittedSilverPerGram : previousSilverPerGram;
   const nextSafeLtv =
     safeLtvThreshold !== undefined && Number(safeLtvThreshold) >= 40 && Number(safeLtvThreshold) <= 95

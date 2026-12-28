@@ -263,7 +263,10 @@ export default function App() {
         geoLocationsRes
       ] = await Promise.all([
         canReadStats ? api.getStats(effectiveCompanyId).catch(() => null) : Promise.resolve(null),
-        api.getGoldRates().catch(() => null),
+        api.getGoldRates().catch((err) => {
+          showToast(`Unable to load live bullion rates: ${err.message}`);
+          return null;
+        }),
         api.getCustomers().catch(() => []),
         api.getSchemes().catch(() => []),
         api.getLocations().catch(() => []),
@@ -516,7 +519,7 @@ export default function App() {
     const res = await api.updateGoldRates(newRates);
     setGoldRates(res.rates);
     showToast('Daily Gold & Silver Rates updated successfully!');
-    loadAllData({ silent: true });
+    await loadAllData({ silent: true });
   };
 
   // Module switcher handler (driven by Sidebar dropdowns & 10 Dashboard KPI cards)

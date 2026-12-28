@@ -674,12 +674,27 @@ async function autoInitMySqlSchema(connection) {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     `);
+    for (const columnSql of [
+      'ALTER TABLE settings ADD COLUMN silver_rate_per_gram DECIMAL(10,2) NOT NULL DEFAULT 96.00',
+      'ALTER TABLE settings ADD COLUMN silver_rate_10g DECIMAL(10,2) NOT NULL DEFAULT 960.00'
+    ]) {
+      try { await connection.query(columnSql); } catch (columnErr) {
+        if (!String(columnErr.message || '').toLowerCase().includes('duplicate column')) throw columnErr;
+      }
+    }
     await connection.query('ALTER TABLE settings MODIFY silver_rate_per_gram DECIMAL(10,2) NOT NULL DEFAULT 96.00, MODIFY silver_rate_10g DECIMAL(10,2) NOT NULL DEFAULT 960.00');
   } catch (settingsErr) {
     console.warn('[Pledge360] Settings/rate schema check note:', settingsErr.message);
   }
   try {
-    await connection.query('ALTER TABLE pledge_items ADD COLUMN market_rate_per_gram DECIMAL(10,2) DEFAULT 0.00, ADD COLUMN market_valuation DECIMAL(12,2) DEFAULT 0.00');
+    for (const columnSql of [
+      'ALTER TABLE pledge_items ADD COLUMN market_rate_per_gram DECIMAL(10,2) DEFAULT 0.00',
+      'ALTER TABLE pledge_items ADD COLUMN market_valuation DECIMAL(12,2) DEFAULT 0.00'
+    ]) {
+      try { await connection.query(columnSql); } catch (columnErr) {
+        if (!String(columnErr.message || '').toLowerCase().includes('duplicate column')) throw columnErr;
+      }
+    }
   } catch (itemsErr) {
     if (!String(itemsErr.message || '').toLowerCase().includes('duplicate column')) {
       console.warn('[Pledge360] Pledge item rate schema check note:', itemsErr.message);

@@ -386,21 +386,22 @@ export const api = {
 
   // Gold Rates
   getGoldRates: async () => {
-    try {
-      const data = await authFetch(`${BASE_URL}/pledges/gold-rates`);
-      await localDb.setCachedData('gold_rates', data, 'all');
-      return data;
-    } catch (err) {
-      const cached = await localDb.getCachedData('gold_rates', 'all');
-      if (cached) return cached;
-      throw err;
-    }
+    // Rates are financial source-of-truth data. Never silently substitute a
+    // stale browser cache when the server read fails.
+    const data = await authFetch(`${BASE_URL}/pledges/gold-rates`);
+    await localDb.setCachedData('gold_rates', data, 'all');
+    return data;
   },
-  updateGoldRates: (rates) => authFetch(`${BASE_URL}/pledges/gold-rates`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(rates)
-  }),
+  updateGoldRates: async (rates) => {
+    const data = await authFetch(`${BASE_URL}/pledges/gold-rates`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(rates)
+    });
+    if (!data?.rates) throw new Error('The server did not return updated benchmark rates.');
+    await localDb.setCachedData('gold_rates', data.rates, 'all');
+    return data;
+  },
 
   // Customers (supports offline search & local caching)
   getCustomers: async (search = '') => {
