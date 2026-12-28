@@ -7,7 +7,7 @@ import { computeTopUpEligibility, computeMarginCallShortfall } from '../services
 
 function getLiveRateForPledge(pledge, store) {
   const purity = String(pledge?.purity_karat || '22K').toUpperCase();
-  if (purity.includes('SILVER')) return Number(store.goldRates?.silverRatePerGram ?? Number(store.goldRates?.silverRate10g || 960) / 10);
+  if (purity.includes('SILVER')) return Number(store.goldRates?.silverRatePerGram ?? store.goldRates?.silverRate10g ?? 96);
   if (purity.includes('24')) return Number(store.goldRates?.rate24k || 7850);
   if (purity.includes('18')) return Number(store.goldRates?.rate18k || 5890);
   return Number(store.goldRates?.rate22k || 7200);

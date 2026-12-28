@@ -262,7 +262,7 @@ export default function PledgeForm({
   const is17K = purityKarat.includes('17K');
   const isSilver = purityKarat.toLowerCase().includes('silver');
   const currentGoldRate = isSilver
-    ? Number(goldRates?.silverRatePerGram ?? Number(goldRates?.silverRate10g || 960) / 10)
+    ? Number(goldRates?.silverRatePerGram ?? goldRates?.silverRate10g ?? 96)
     : is24K
       ? (goldRates?.rate24k || 7850)
       : is18K

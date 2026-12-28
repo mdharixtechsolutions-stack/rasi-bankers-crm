@@ -253,6 +253,8 @@ CREATE TABLE IF NOT EXISTS settings (
   address TEXT,
   receipt_printer_type ENUM('laser_a4', 'thermal_3inch') DEFAULT 'laser_a4',
   auto_barcode_prefix VARCHAR(10) DEFAULT 'PKT',
+  silver_rate_per_gram DECIMAL(10, 2) NOT NULL DEFAULT 96.00,
+  silver_rate_10g DECIMAL(10, 2) NOT NULL DEFAULT 960.00,
   enable_photo_mandatory BOOLEAN DEFAULT TRUE,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

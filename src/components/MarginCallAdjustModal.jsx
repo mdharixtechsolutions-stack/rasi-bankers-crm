@@ -52,7 +52,7 @@ export default function MarginCallAdjustModal({
     const base22 = Number(compareRate22k) > 0 ? Number(compareRate22k) : Number(goldRates?.rate22k || 7500);
     if (purity.includes('24')) return Math.round(base22 * (24 / 22));
     if (purity.includes('18')) return Math.round(base22 * (18 / 22));
-    if (purity.includes('SILVER')) return Number(goldRates?.silverRatePerGram ?? Number(goldRates?.silverRate10g || 960) / 10);
+    if (purity.includes('SILVER')) return Number(goldRates?.silverRatePerGram ?? goldRates?.silverRate10g ?? 96);
     return Math.round(base22);
   }, [purity, compareRate22k, goldRates]);
 

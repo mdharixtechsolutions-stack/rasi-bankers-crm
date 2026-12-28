@@ -515,7 +515,7 @@ export default function App() {
   const handleUpdateRates = async (newRates) => {
     const res = await api.updateGoldRates(newRates);
     setGoldRates(res.rates);
-    showToast('Daily Benchmark Gold Rate updated successfully!');
+    showToast('Daily Gold & Silver Rates updated successfully!');
     loadAllData({ silent: true });
   };
 

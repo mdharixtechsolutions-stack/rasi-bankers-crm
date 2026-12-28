@@ -365,16 +365,18 @@ function hydrateStoreFromDisk() {
         if (store.goldRates && typeof store.goldRates === 'object') {
           const rates = store.goldRates;
           if (rates.silverRatePerGram === undefined && Number(rates.silverRate10g) > 0) {
-            rates.silverRatePerGram = Number(rates.silverRate10g) / 10;
+            // silverRatePerGram is canonical. Do not reinterpret a submitted
+            // per-gram value as a 10g quote during hydration.
+            rates.silverRatePerGram = Number(rates.silverRate10g);
           }
           if (rates.previousSilverRatePerGram === undefined && Number(rates.previousSilverRate10g) > 0) {
-            rates.previousSilverRatePerGram = Number(rates.previousSilverRate10g) / 10;
+            rates.previousSilverRatePerGram = Number(rates.previousSilverRate10g);
           }
           if (Array.isArray(rates.rateHistory)) {
             rates.rateHistory = rates.rateHistory.map((entry) => ({
               ...entry,
               ...(entry.silverRatePerGram === undefined && Number(entry.silverRate10g) > 0
-                ? { silverRatePerGram: Number(entry.silverRate10g) / 10 }
+                ? { silverRatePerGram: Number(entry.silverRate10g) }
                 : {})
             }));
           }
@@ -641,6 +643,23 @@ async function autoInitMySqlSchema(connection) {
     } catch {
       // Table already exists or structure initialized
     }
+  }
+
+  // Canonical bullion-rate storage. Existing installations are upgraded in
+  // place so a per-gram quote is never persisted in an integer/scaled field.
+  try {
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS settings (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        company_name VARCHAR(150) NOT NULL DEFAULT 'Pawn360 Gold Finance',
+        silver_rate_per_gram DECIMAL(10, 2) NOT NULL DEFAULT 96.00,
+        silver_rate_10g DECIMAL(10, 2) NOT NULL DEFAULT 960.00,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+    await connection.query('ALTER TABLE settings MODIFY silver_rate_per_gram DECIMAL(10,2) NOT NULL DEFAULT 96.00, MODIFY silver_rate_10g DECIMAL(10,2) NOT NULL DEFAULT 960.00');
+  } catch (settingsErr) {
+    console.warn('[Pledge360] Settings/rate schema check note:', settingsErr.message);
   }
 }
 
