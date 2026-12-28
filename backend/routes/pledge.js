@@ -2,7 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-import { query, isConnectedToMySQL, getStore, persistStore } from '../db.js';
+import { query, withTransaction, isConnectedToMySQL, getStore, persistStore } from '../db.js';
 import { requireCrudPermission, requirePermission } from './auth.js';
 import { buildBillAuditEntry } from './repayments.js';
 import {
@@ -21,8 +21,10 @@ import {
 import { calculatePledgeAccruedInterest } from '../services/calculationService.js';
 
 function normalizeDateToISO(input, fallback = '') {
-  if (!input || typeof input !== 'string') return fallback;
-  const clean = input.trim().split('T')[0];
+  if (!input) return fallback;
+  const clean = input instanceof Date
+    ? input.toISOString().split('T')[0]
+    : String(input).trim().split('T')[0];
   const isoMatch = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (isoMatch) {
     const [, y, m, d] = isoMatch;
@@ -145,25 +147,25 @@ router.post(
 router.get('/gold-rates', (req, res) => {
   const store = getStore();
   const rates = store.goldRates || {};
-  // silverRatePerGram is the canonical value. silverRate10g is a derived display
-  // value only; never divide the submitted per-gram value by 10.
-  const silverRatePerGram = Number(rates.silverRatePerGram ?? rates.silverRate10g ?? 96);
-  res.json({ ...rates, silverRatePerGram, silverRate10g: silverRatePerGram * 10 });
+  // The API exposes only the canonical per-gram Silver rate.
+  const silverRatePerGram = Number(rates.silverRatePerGram || 96);
+  const perGramRates = Object.fromEntries(
+    Object.entries(rates).filter(([key]) => !['silverRate10g', 'previousSilverRate10g'].includes(key))
+  );
+  res.json({ ...perGramRates, silverRatePerGram });
 });
 
 // PUT update live gold & silver benchmark rates (preserves previous rates for market-drop & LTV alerts)
 router.put('/gold-rates', requirePermission(['masters', 'settings']), async (req, res) => {
-  const { rate24k, rate22k, rate18k, silverRatePerGram, silverRate10g, safeLtvThreshold } = req.body || {};
+  const { rate24k, rate22k, rate18k, silverRatePerGram, safeLtvThreshold } = req.body || {};
   const store = getStore();
   const prev = store.goldRates || {};
 
   const next24 = rate24k !== undefined && Number(rate24k) > 0 ? Number(rate24k) : Number(prev.rate24k || 7850);
   const next22 = rate22k !== undefined && Number(rate22k) > 0 ? Number(rate22k) : Number(prev.rate22k || 7200);
   const next18 = rate18k !== undefined && Number(rate18k) > 0 ? Number(rate18k) : Number(prev.rate18k || 5890);
-  const previousSilverPerGram = Number(prev.silverRatePerGram ?? prev.silverRate10g ?? 96);
-  const submittedSilverPerGram = silverRatePerGram !== undefined
-    ? Number(silverRatePerGram)
-    : silverRate10g !== undefined ? Number(silverRate10g) : previousSilverPerGram;
+  const previousSilverPerGram = Number(prev.silverRatePerGram || 96);
+  const submittedSilverPerGram = silverRatePerGram !== undefined ? Number(silverRatePerGram) : previousSilverPerGram;
   const nextSilverPerGram = submittedSilverPerGram > 0 ? submittedSilverPerGram : previousSilverPerGram;
   const nextSafeLtv =
     safeLtvThreshold !== undefined && Number(safeLtvThreshold) >= 40 && Number(safeLtvThreshold) <= 95
@@ -176,21 +178,19 @@ router.put('/gold-rates', requirePermission(['masters', 'settings']), async (req
   if (next18 !== Number(prev.rate18k)) prev.previousRate18k = Number(prev.rate18k || next18);
   if (nextSilverPerGram !== previousSilverPerGram) {
     prev.previousSilverRatePerGram = previousSilverPerGram;
-    prev.previousSilverRate10g = previousSilverPerGram * 10;
   }
 
   prev.rate24k = next24;
   prev.rate22k = next22;
   prev.rate18k = next18;
   prev.silverRatePerGram = nextSilverPerGram;
-  prev.silverRate10g = nextSilverPerGram * 10;
   prev.safeLtvThreshold = nextSafeLtv;
   prev.updatedAt = new Date().toISOString();
 
   if (!Array.isArray(prev.rateHistory)) prev.rateHistory = [];
   const todayStr = new Date().toISOString().split('T')[0];
   const existingIdx = prev.rateHistory.findIndex((r) => r.date === todayStr);
-  const histEntry = { date: todayStr, rate24k: next24, rate22k: next22, rate18k: next18, silverRatePerGram: nextSilverPerGram, silverRate10g: nextSilverPerGram * 10 };
+  const histEntry = { date: todayStr, rate24k: next24, rate22k: next22, rate18k: next18, silverRatePerGram: nextSilverPerGram };
   if (existingIdx !== -1) prev.rateHistory[existingIdx] = histEntry;
   else prev.rateHistory.push(histEntry);
   if (prev.rateHistory.length > 14) prev.rateHistory = prev.rateHistory.slice(-14);
@@ -202,12 +202,11 @@ router.put('/gold-rates', requirePermission(['masters', 'settings']), async (req
   // values are bound parameters and silver_rate_per_gram is stored verbatim.
   try {
     await query(
-      `INSERT INTO settings (id, company_name, silver_rate_per_gram, silver_rate_10g)
-       VALUES (1, ?, ?, ?)
+      `INSERT INTO settings (id, company_name, silver_rate_per_gram)
+       VALUES (1, ?, ?)
        ON DUPLICATE KEY UPDATE
-         silver_rate_per_gram = VALUES(silver_rate_per_gram),
-         silver_rate_10g = VALUES(silver_rate_10g)`,
-      ['Pawn360 Gold Finance', nextSilverPerGram.toFixed(2), (nextSilverPerGram * 10).toFixed(2)]
+         silver_rate_per_gram = VALUES(silver_rate_per_gram)`,
+      ['Pawn360 Gold Finance', nextSilverPerGram.toFixed(2)]
     );
   } catch (dbErr) {
     console.error('Gold-rate MySQL sync error:', dbErr.message);
@@ -282,7 +281,7 @@ function buildEnrichedPledge(pledge, store) {
       : purityUpper.includes('17')
         ? Number(store.goldRates?.rate17k || Math.round(Number(store.goldRates?.rate24k || 7850) * (17 / 24)))
       : purityUpper.includes('SILVER')
-        ? Number(store.goldRates?.silverRatePerGram ?? store.goldRates?.silverRate10g ?? 96)
+        ? Number(store.goldRates?.silverRatePerGram || 96)
         : Number(store.goldRates?.rate22k || 7200);
   const liveMarketValuation = Math.round(activeNetWeight * liveRatePerGram);
   const currentPrincipal = Number(pledge.current_principal_balance ?? pledge.loan_amount ?? 0);
@@ -574,7 +573,7 @@ router.post('/', (req, res) => {
       : Math.max(0, gross - stone);
 
     const purityUpper = String(purity_karat || '').toUpperCase();
-    const silverRatePerGram = Number(store.goldRates?.silverRatePerGram ?? store.goldRates?.silverRate10g ?? 96);
+    const silverRatePerGram = Number(store.goldRates?.silverRatePerGram || 96);
     const rate17k = Math.round((Number(store.goldRates?.rate22k || 7200) * 17) / 22);
     const goldRate =
       Number(market_rate_per_gram) ||
@@ -902,6 +901,8 @@ router.put('/:id', requireCrudPermission('pledge', 'edit'), async (req, res) => 
         ),
         purity: String(it.purity || purity_karat),
         damage: String(it.damage || it.damage_condition || it.item_condition || 'None / Good Condition').trim(),
+        market_rate_per_gram: Math.max(0, Number(it.market_rate_per_gram) || 0),
+        market_valuation: Math.max(0, Number(it.market_valuation) || 0),
         weight_capture_mode: it.weight_capture_mode || (body.weight_capture_mode !== undefined ? body.weight_capture_mode : 'manual'),
         scale_reading_at: it.scale_reading_at || null,
         status: it.status === 'released' ? 'released' : 'active'
@@ -948,7 +949,7 @@ router.put('/:id', requireCrudPermission('pledge', 'edit'), async (req, res) => 
       ? normalizeDateToISO(body.loan_date, existing.loan_date || existing.disbursement_date)
       : (body.disbursement_date
         ? normalizeDateToISO(body.disbursement_date, existing.loan_date || existing.disbursement_date)
-        : (existing.loan_date || existing.disbursement_date));
+        : normalizeDateToISO(existing.loan_date || existing.disbursement_date, new Date().toISOString().split('T')[0]));
 
     const principalDelta = newPrincipal - oldPrincipal;
     const oldCurrentBalance = Number(existing.current_principal_balance ?? oldPrincipal);
@@ -961,7 +962,9 @@ router.put('/:id', requireCrudPermission('pledge', 'edit'), async (req, res) => 
       : (body.scheme_id !== undefined && scheme ? Number(scheme.interest_rate_monthly) : Number(existing.interest_rate_monthly || scheme?.interest_rate_monthly || 1.5));
 
     // Recalculate due date if explicitly passed or repayment type/tenure/loan date changed
-    let nextDueDate = body.due_date ? normalizeDateToISO(body.due_date, existing.due_date) : existing.due_date;
+    let nextDueDate = body.due_date
+      ? normalizeDateToISO(body.due_date, existing.due_date)
+      : normalizeDateToISO(existing.due_date, existing.due_date);
     if (!body.due_date && (body.loan_repayment_type !== undefined || body.emi_tenure_months !== undefined || body.scheme_id !== undefined || body.loan_date !== undefined)) {
       const baseIso = nextLoanDate || existing.disbursement_date || new Date().toISOString().split('T')[0];
       const computed = addMonthsISO(baseIso, cleanRepaymentType === 'emi' ? cleanTenureMonths : (Number(scheme?.max_tenure_months) || 12));
@@ -1111,38 +1114,44 @@ router.put('/:id', requireCrudPermission('pledge', 'edit'), async (req, res) => 
 
     // Persist the edited pledge and appraisal rows in MySQL when connected.
     // All user values are bound parameters; none are interpolated into SQL.
-    await query(
-      `UPDATE pledges SET customer_id = ?, location_id = ?, scheme_id = ?,
-        disbursement_date = ?, due_date = ?, purity_karat = ?, gross_weight = ?,
-        stone_weight = ?, net_weight = ?, market_rate_per_gram = ?, market_valuation = ?,
-        ltv_percent = ?, loan_amount = ?, current_principal_balance = ?,
-        interest_rate_monthly = ?, processing_fee = ?, doc_charges = ?,
-        net_disbursed_amount = ?, jewel_photo_url = ?, vault_location = ?,
-        item_summary = ?, notes = ?, status = ? WHERE id = ?`,
-      [
-        updatedPledge.customer_id, updatedPledge.location_id, updatedPledge.scheme_id,
-        updatedPledge.disbursement_date, updatedPledge.due_date, updatedPledge.purity_karat,
-        updatedPledge.gross_weight, updatedPledge.stone_weight, updatedPledge.net_weight,
-        updatedPledge.market_rate_per_gram, updatedPledge.market_valuation, updatedPledge.ltv_percent,
-        updatedPledge.loan_amount, updatedPledge.current_principal_balance, updatedPledge.interest_rate_monthly,
-        updatedPledge.processing_fee, updatedPledge.doc_charges, updatedPledge.net_disbursed_amount,
-        updatedPledge.jewel_photo_url, updatedPledge.vault_location, updatedPledge.item_summary,
-        updatedPledge.notes, updatedPledge.status || 'active', id
-      ]
-    );
-    if (Array.isArray(updatedPledge.items)) {
-      await query('DELETE FROM pledge_items WHERE pledge_id = ?', [id]);
-      for (const item of updatedPledge.items) {
-        await query(
-          `INSERT INTO pledge_items
-            (pledge_id, item_type, item_description, quantity, gross_weight, stone_weight, net_weight, purity)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          [id, item.item_type || 'Ornament', item.item_description || `${item.purity || updatedPledge.purity_karat} Gold Item`,
-            Number(item.quantity) || 1, Number(item.gross_weight) || 0, Number(item.stone_weight) || 0,
-            Number(item.net_weight) || 0, item.purity || updatedPledge.purity_karat]
-        );
+    await withTransaction(async (connection) => {
+      if (!connection) return;
+      const run = (sql, params) => connection.query(sql, params);
+      await run(
+        `UPDATE pledges SET customer_id = ?, location_id = ?, scheme_id = ?,
+          disbursement_date = ?, due_date = ?, purity_karat = ?, gross_weight = ?,
+          stone_weight = ?, net_weight = ?, market_rate_per_gram = ?, market_valuation = ?,
+          ltv_percent = ?, loan_amount = ?, current_principal_balance = ?,
+          interest_rate_monthly = ?, processing_fee = ?, doc_charges = ?,
+          net_disbursed_amount = ?, jewel_photo_url = ?, vault_location = ?,
+          item_summary = ?, notes = ?, status = ? WHERE id = ?`,
+        [
+          updatedPledge.customer_id, updatedPledge.location_id, updatedPledge.scheme_id,
+          updatedPledge.disbursement_date, updatedPledge.due_date, updatedPledge.purity_karat,
+          updatedPledge.gross_weight, updatedPledge.stone_weight, updatedPledge.net_weight,
+          updatedPledge.market_rate_per_gram, updatedPledge.market_valuation, updatedPledge.ltv_percent,
+          updatedPledge.loan_amount, updatedPledge.current_principal_balance, updatedPledge.interest_rate_monthly,
+          updatedPledge.processing_fee, updatedPledge.doc_charges, updatedPledge.net_disbursed_amount,
+          updatedPledge.jewel_photo_url, updatedPledge.vault_location, updatedPledge.item_summary,
+          updatedPledge.notes, updatedPledge.status || 'active', id
+        ]
+      );
+      if (Array.isArray(updatedPledge.items)) {
+        await run('DELETE FROM pledge_items WHERE pledge_id = ?', [id]);
+        for (const item of updatedPledge.items) {
+          await run(
+            `INSERT INTO pledge_items
+              (pledge_id, item_type, item_description, quantity, gross_weight, stone_weight, net_weight, purity, market_rate_per_gram, market_valuation)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [id, item.item_type || 'Ornament', item.item_description || `${item.purity || updatedPledge.purity_karat} Gold Item`,
+              Number(item.quantity) || 1, Number(item.gross_weight) || 0, Number(item.stone_weight) || 0,
+              Number(item.net_weight) || 0, item.purity || updatedPledge.purity_karat,
+              Number(item.market_rate_per_gram || updatedPledge.market_rate_per_gram || 0),
+              Number(item.market_valuation || 0)]
+          );
+        }
       }
-    }
+    });
 
     // Real-time Accounts Ledger, Branch Balance & Voucher sync whenever financial terms, payment mode, branch, or company changed
     const financialChanged =
@@ -1226,7 +1235,10 @@ router.put('/:id', requireCrudPermission('pledge', 'edit'), async (req, res) => 
     });
   } catch (err) {
     console.error('Update pledge error:', err);
-    return res.status(500).json({ error: 'Failed to update pledge' });
+    return res.status(500).json({
+      error: err?.message || 'Failed to update pledge',
+      code: err?.code || 'PLEDGE_UPDATE_FAILED'
+    });
   }
 });
 
@@ -1819,7 +1831,7 @@ router.post('/:id/topup', requireCrudPermission('pledge', 'edit'), (req, res) =>
       : purityUpper.includes('18')
         ? Number(store.goldRates?.rate18k || 6150)
         : purityUpper.includes('SILVER')
-          ? Number(store.goldRates?.silverRatePerGram ?? store.goldRates?.silverRate10g ?? 96)
+          ? Number(store.goldRates?.silverRatePerGram || 96)
           : Number(store.goldRates?.rate22k || 7500);
 
     const parsedRate = Number(current_rate_per_gram);
@@ -2012,7 +2024,7 @@ router.post('/:id/margin-adjustment', requireCrudPermission(['pledge', 'action_l
       : purityUpper.includes('18')
         ? Number(store.goldRates?.rate18k || 6150)
         : purityUpper.includes('SILVER')
-          ? Number(store.goldRates?.silverRatePerGram ?? store.goldRates?.silverRate10g ?? 96)
+          ? Number(store.goldRates?.silverRatePerGram || 96)
           : Number(store.goldRates?.rate22k || 7500);
 
     const evalRate = Number(current_rate_per_gram) > 0 ? Number(current_rate_per_gram) : liveRate;

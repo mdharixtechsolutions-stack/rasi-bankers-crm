@@ -47,7 +47,7 @@ function getRateForPurity(purity, goldRates) {
   const r22 = Number(goldRates?.rate22k) || 7200;
   const r18 = Number(goldRates?.rate18k) || Math.round((r22 * 18) / 22);
   const key = normalizePurityKey(purity);
-  if (key === 'SILVER') return Number(goldRates?.silverRatePerGram ?? goldRates?.silverRate10g ?? 96);
+  if (key === 'SILVER') return Number(goldRates?.silverRatePerGram ?? 96);
   if (key === '24K') return r24;
   if (key === '20K') return Math.round((r22 * 20) / 22);
   if (key === '18K') return r18;

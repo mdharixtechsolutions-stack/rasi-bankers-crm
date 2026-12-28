@@ -56,7 +56,7 @@ export default function Header({
     rate24k: goldRates?.rate24k || 7850,
     rate22k: goldRates?.rate22k || 7200,
     rate18k: goldRates?.rate18k || 5890,
-    silverRatePerGram: goldRates?.silverRatePerGram ?? goldRates?.silverRate10g ?? 96,
+    silverRatePerGram: goldRates?.silverRatePerGram ?? 96,
     safeLtvThreshold: goldRates?.safeLtvThreshold || 75
   });
   const [savingRate, setSavingRate] = useState(false);
@@ -516,7 +516,7 @@ export default function Header({
                   rate24k: goldRates?.rate24k || 7850,
                   rate22k: goldRates?.rate22k || 7200,
                   rate18k: goldRates?.rate18k || 5890,
-                  silverRatePerGram: goldRates?.silverRatePerGram ?? goldRates?.silverRate10g ?? 96,
+                  silverRatePerGram: goldRates?.silverRatePerGram ?? 96,
                   safeLtvThreshold: goldRates?.safeLtvThreshold || 75
                 });
                 setShowRateModal(true);
@@ -655,7 +655,7 @@ export default function Header({
             <span className="text-[#D6CFC2]">·</span>
             <span>
               <span className="font-sans text-[#78716C] text-[11px]">Silver:</span>{' '}
-              <strong className="text-[#1C1917]">₹{Number(goldRates?.silverRatePerGram ?? goldRates?.silverRate10g ?? 96).toLocaleString('en-IN')}</strong>/g
+              <strong className="text-[#1C1917]">₹{Number(goldRates?.silverRatePerGram ?? 96).toLocaleString('en-IN')}</strong>/g
             </span>
           </div>
 

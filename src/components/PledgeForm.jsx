@@ -262,7 +262,7 @@ export default function PledgeForm({
   const is17K = purityKarat.includes('17K');
   const isSilver = purityKarat.toLowerCase().includes('silver');
   const currentGoldRate = isSilver
-    ? Number(goldRates?.silverRatePerGram ?? goldRates?.silverRate10g ?? 96)
+    ? Number(goldRates?.silverRatePerGram ?? 96)
     : is24K
       ? (goldRates?.rate24k || 7850)
       : is18K
@@ -271,13 +271,42 @@ export default function PledgeForm({
           ? (goldRates?.rate17k || Math.round((Number(goldRates?.rate24k || 7850)) * (17 / 24)))
           : (goldRates?.rate22k || 7200);
 
+  const rateForItem = (item) => {
+    const itemPurity = String(item?.purity || item?.item_type || '').toLowerCase();
+    if (itemPurity.includes('silver')) return Number(item?.market_rate_per_gram || goldRates?.silverRatePerGram || 96);
+    if (itemPurity.includes('24k')) return Number(item?.market_rate_per_gram || goldRates?.rate24k || 7850);
+    if (itemPurity.includes('18k')) return Number(item?.market_rate_per_gram || goldRates?.rate18k || 5890);
+    return Number(item?.market_rate_per_gram || currentGoldRate || 7200);
+  };
+
+  // Keep automatically sourced Silver item rates aligned with Sync Rates;
+  // rows explicitly overridden by the user are left untouched.
+  useEffect(() => {
+    const silverRate = Number(goldRates?.silverRatePerGram ?? 96);
+    setItems((previous) => {
+      let changed = false;
+      const next = previous.map((item) => {
+        const isSilverItem = String(item?.purity || item?.item_type || '').toLowerCase().includes('silver');
+        if (!isSilverItem || item.rate_source === 'manual' || Number(item.market_rate_per_gram) === silverRate) return item;
+        changed = true;
+        return {
+          ...item,
+          market_rate_per_gram: silverRate,
+          market_valuation: Math.round((Number(item.net_weight) || 0) * silverRate),
+          rate_source: 'auto'
+        };
+      });
+      return changed ? next : previous;
+    });
+  }, [goldRates?.silverRatePerGram]);
+
   // Weights summation
   const totalGrossWeight = items.reduce((sum, it) => sum + (Number(it.gross_weight) || 0), 0);
   const totalStoneWeight = items.reduce((sum, it) => sum + (Number(it.stone_weight) || 0), 0);
   const totalNetWeight = Math.max(0, totalGrossWeight - totalStoneWeight);
 
   // Valuation & Live Safe LTV Check
-  const marketValuation = Math.round(totalNetWeight * currentGoldRate);
+  const marketValuation = Math.round(items.reduce((sum, item) => sum + ((Number(item.net_weight) || 0) * rateForItem(item)), 0));
   const maxEligibleLoan = Math.round(marketValuation * (ltvPercent / 100));
   const safeLtvThreshold = Number(goldRates?.safeLtvThreshold || 75);
   const effectiveLtv = marketValuation > 0
@@ -355,6 +384,9 @@ export default function PledgeForm({
           stone_weight: it.stone_weight !== undefined && it.stone_weight !== '' ? (Number(it.stone_weight) || 0) : 0,
           net_weight: it.net_weight !== undefined && it.net_weight !== '' ? (Number(it.net_weight) || 0) : Math.max(0, (Number(it.gross_weight) || 0) - (Number(it.stone_weight) || 0)),
           purity: it.purity || normalizedPurity,
+          market_rate_per_gram: Number(it.market_rate_per_gram) || 0,
+          market_valuation: Number(it.market_valuation) || 0,
+          rate_source: it.rate_source || 'auto',
           damage: it.damage || it.damage_condition || it.item_condition || 'None / Good Condition',
           weight_capture_mode: it.weight_capture_mode || editingPledge.weight_capture_mode || 'manual',
           scale_reading_at: it.scale_reading_at || editingPledge.scale_reading_at || null,
@@ -373,6 +405,9 @@ export default function PledgeForm({
           stone_weight: Number(editingPledge.stone_weight) || 0,
           net_weight: Number(editingPledge.net_weight) || 0,
           purity: normalizedPurity,
+          market_rate_per_gram: 0,
+          market_valuation: 0,
+          rate_source: 'auto',
           damage: 'None / Good Condition',
           weight_capture_mode: editingPledge.weight_capture_mode || 'manual',
           scale_reading_at: editingPledge.scale_reading_at || null,
@@ -915,6 +950,10 @@ export default function PledgeForm({
         const stdPurity = String(jm.standard_purity || '');
         const isSilverItem = String(jm.category || '').toLowerCase() === 'silver' || stdPurity.toLowerCase().includes('silver') || String(jm.item_name || '').toLowerCase().includes('silver');
         if (isSilverItem) {
+          const silverRate = Number(goldRates?.silverRatePerGram ?? 96);
+          updated[index].market_rate_per_gram = silverRate;
+          updated[index].market_valuation = Math.round((Number(updated[index].net_weight) || 0) * silverRate);
+          updated[index].rate_source = 'auto';
           setPurityKarat(stdPurity.toLowerCase().includes('925') ? '925 Silver' : 'Normal Silver');
         } else if (purityKarat.toLowerCase().includes('silver')) {
           if (stdPurity.includes('24K')) setPurityKarat('24K (999)');
@@ -925,10 +964,17 @@ export default function PledgeForm({
       }
     }
 
+    if (field === 'market_rate_per_gram') {
+      updated[index].market_rate_per_gram = Math.max(0, Number(value) || 0);
+      updated[index].market_valuation = Math.round((Number(updated[index].net_weight) || 0) * updated[index].market_rate_per_gram);
+      updated[index].rate_source = 'manual';
+    }
+
     if (field === 'gross_weight' || field === 'stone_weight') {
       const g = Number(field === 'gross_weight' ? value : updated[index].gross_weight) || 0;
       const s = Number(field === 'stone_weight' ? value : updated[index].stone_weight) || 0;
       updated[index].net_weight = Math.max(0, Number((g - s).toFixed(3)));
+      updated[index].market_valuation = Math.round(updated[index].net_weight * rateForItem(updated[index]));
       if (field === 'gross_weight') {
         updated[index].weight_capture_mode = 'manual';
       }
@@ -950,6 +996,9 @@ export default function PledgeForm({
         stone_weight: 0.000,
         net_weight: 12.000,
         purity: purityKarat,
+        market_rate_per_gram: 0,
+        market_valuation: 0,
+        rate_source: 'auto',
         damage: 'None / Good Condition',
         weight_capture_mode: 'manual',
         scale_reading_at: null
@@ -2369,6 +2418,18 @@ export default function PledgeForm({
                           </option>
                         ))}
                       </select>
+                      <div className="mt-1 flex items-center gap-1">
+                        <span className="text-[9px] text-slate-500 whitespace-nowrap">Rate ₹/g</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={it.market_rate_per_gram || rateForItem(it)}
+                          onChange={(e) => handleItemChange(idx, 'market_rate_per_gram', e.target.value)}
+                          className="w-full bg-white border border-slate-300 rounded px-1.5 py-1 text-[10px] text-right text-slate-800 font-mono focus:border-amber-500 focus:outline-none"
+                          title="Per-gram metal rate; editable for a manual override"
+                        />
+                      </div>
                     </td>
 
                     <td className="p-2">

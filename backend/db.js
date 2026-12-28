@@ -582,6 +582,23 @@ async function autoInitMySqlSchema(connection) {
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`,
 
+    `CREATE TABLE IF NOT EXISTS pledge_items (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      pledge_id INT NOT NULL,
+      jewel_master_id INT NULL,
+      item_type VARCHAR(80) NOT NULL,
+      item_description VARCHAR(150) NOT NULL,
+      quantity INT NOT NULL DEFAULT 1,
+      gross_weight DECIMAL(8, 3) NOT NULL,
+      stone_weight DECIMAL(8, 3) DEFAULT 0.000,
+      net_weight DECIMAL(8, 3) NOT NULL,
+      purity VARCHAR(20) DEFAULT '22K (916)',
+      market_rate_per_gram DECIMAL(10, 2) DEFAULT 0.00,
+      market_valuation DECIMAL(12, 2) DEFAULT 0.00,
+      photo_url LONGTEXT,
+      FOREIGN KEY (pledge_id) REFERENCES pledges(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`,
+
     `CREATE TABLE IF NOT EXISTS repledges (
       id INT AUTO_INCREMENT PRIMARY KEY,
       repledge_no VARCHAR(40) NOT NULL UNIQUE,
@@ -660,6 +677,13 @@ async function autoInitMySqlSchema(connection) {
     await connection.query('ALTER TABLE settings MODIFY silver_rate_per_gram DECIMAL(10,2) NOT NULL DEFAULT 96.00, MODIFY silver_rate_10g DECIMAL(10,2) NOT NULL DEFAULT 960.00');
   } catch (settingsErr) {
     console.warn('[Pledge360] Settings/rate schema check note:', settingsErr.message);
+  }
+  try {
+    await connection.query('ALTER TABLE pledge_items ADD COLUMN market_rate_per_gram DECIMAL(10,2) DEFAULT 0.00, ADD COLUMN market_valuation DECIMAL(12,2) DEFAULT 0.00');
+  } catch (itemsErr) {
+    if (!String(itemsErr.message || '').toLowerCase().includes('duplicate column')) {
+      console.warn('[Pledge360] Pledge item rate schema check note:', itemsErr.message);
+    }
   }
 }
 
@@ -777,6 +801,24 @@ export async function query(sql, params = []) {
   return null;
 }
 
+// Execute a group of MySQL statements atomically. The local/Mongo fallback
+// intentionally remains a no-op transaction because it has no SQL connection.
+export async function withTransaction(work) {
+  if (!isMySqlConnected || !pool) return work(null);
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const result = await work(connection);
+    await connection.commit();
+    return result;
+  } catch (err) {
+    try { await connection.rollback(); } catch {}
+    throw err;
+  } finally {
+    connection.release();
+  }
+}
+
 export function isConnectedToMySQL() {
   return isMySqlConnected;
 }
@@ -792,6 +834,7 @@ export function getStore() {
 export default {
   initDb,
   query,
+  withTransaction,
   isConnectedToMySQL,
   isConnectedToMongo,
   getStore,
