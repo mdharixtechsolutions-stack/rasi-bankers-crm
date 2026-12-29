@@ -144,11 +144,20 @@ router.post(
 );
 
 // GET live gold rates
-router.get('/gold-rates', (req, res) => {
+router.get('/gold-rates', async (req, res) => {
   const store = getStore();
   const rates = store.goldRates || {};
   // The API exposes only the canonical per-gram Silver rate.
-  const silverRatePerGram = Number(rates.silverRatePerGram || 96);
+  let silverRatePerGram = Number(rates.silverRatePerGram || 96);
+  try {
+    const settingsRows = await query('SELECT silver_rate_per_gram FROM settings WHERE id = 1 LIMIT 1');
+    if (Array.isArray(settingsRows) && settingsRows[0]?.silver_rate_per_gram !== undefined) {
+      silverRatePerGram = Number(settingsRows[0].silver_rate_per_gram) || silverRatePerGram;
+      store.goldRates = { ...rates, silverRatePerGram };
+    }
+  } catch (err) {
+    console.warn('[Pledge360] Could not read canonical Silver rate from MySQL:', err.message);
+  }
   const perGramRates = Object.fromEntries(
     Object.entries(rates).filter(([key]) => !['silverRate10g', 'previousSilverRate10g'].includes(key))
   );
@@ -465,7 +474,7 @@ router.get('/:id', async (req, res) => {
        FROM pledge_items WHERE pledge_id = ? ORDER BY id ASC`,
       [id]
     );
-    if (Array.isArray(dbItems) && dbItems.length > 0) {
+    if (Array.isArray(dbItems)) {
       pledgeForResponse = { ...pledge, items: dbItems };
     }
 
@@ -837,10 +846,10 @@ router.put('/:id', requireCrudPermission('pledge', 'edit'), async (req, res) => 
     // MySQL is authoritative for appraisal rows when available. Hydrate the
     // current IDs before computing the update diff so unchanged rows retain IDs.
     const persistedItemRows = await query(
-      'SELECT id, pledge_id, jewel_master_id, item_type, item_description, quantity, gross_weight, stone_weight, net_weight, purity, market_rate_per_gram, market_valuation, photo_url FROM pledge_items WHERE pledge_id = ? ORDER BY id ASC',
+      'SELECT id, pledge_id, jewel_master_id, item_type, item_description, quantity, gross_weight, stone_weight, net_weight, purity, market_rate_per_gram, market_valuation, rate_source, photo_url FROM pledge_items WHERE pledge_id = ? ORDER BY id ASC',
       [id]
     );
-    if (Array.isArray(persistedItemRows) && persistedItemRows.length > 0) {
+    if (Array.isArray(persistedItemRows)) {
       existing.items = persistedItemRows;
     }
 
@@ -914,7 +923,7 @@ router.put('/:id', requireCrudPermission('pledge', 'edit'), async (req, res) => 
     let nextItems = Array.isArray(existing.items) ? existing.items : [];
     if (Array.isArray(body.items)) {
       nextItems = body.items.map((it, itemIdx) => ({
-        id: Number(it.id) || itemIdx + 1,
+        id: Number(it.id) > 0 ? Number(it.id) : null,
         jewel_master_id: Number(it.jewel_master_id) || null,
         item_type: String(it.item_type || 'Ornament').trim(),
         item_description: String(it.item_description || `${it.purity || purity_karat} Gold Item`).trim(),
