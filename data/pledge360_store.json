@@ -9,7 +9,7 @@
     "previousRate18k": 5890,
     "previousSilverRate10g": 960,
     "safeLtvThreshold": 75,
-    "updatedAt": "2026-12-09T05:52:38.234Z",
+    "updatedAt": "2026-12-28T15:04:44.363Z",
     "rateHistory": [
       {
         "date": "2026-11-25",
@@ -42,10 +42,17 @@
         "rate18k": 6545,
         "silverRate10g": 175,
         "silverRatePerGram": 17.5
+      },
+      {
+        "date": "2026-12-28",
+        "rate24k": 8727,
+        "rate22k": 8000,
+        "rate18k": 6545,
+        "silverRatePerGram": 175
       }
     ],
-    "silverRatePerGram": 17.5,
-    "previousSilverRatePerGram": 96
+    "silverRatePerGram": 175,
+    "previousSilverRatePerGram": 17.5
   },
   "schemes": [
     {
@@ -334,6 +341,26 @@
   ],
   "staffAttendance": [
     {
+      "id": 14,
+      "staff_id": 1,
+      "staff_code": "STF-01",
+      "full_name": "System Super Administrator",
+      "role": "Super Admin",
+      "branch_id": 1,
+      "branch_name": "Tiruvarur",
+      "date": "2026-12-28",
+      "month": "2026-12",
+      "status": "Present",
+      "check_in_time": "20:34",
+      "check_out_time": "",
+      "work_hours": 0,
+      "source": "auto_login",
+      "last_login_time": "20:34",
+      "remarks": "Auto-marked Present on first login (20:34 IST)",
+      "updated_by": "System (Auto Login)",
+      "updated_at": "2026-12-28T15:04:32.639Z"
+    },
+    {
       "id": 13,
       "staff_id": 1,
       "staff_code": "STF-01",
@@ -596,6 +623,25 @@
   ],
   "staffSalarySlips": [],
   "staffLoginLogs": [
+    {
+      "id": 65,
+      "staff_id": 1,
+      "staff_code": "STF-01",
+      "username": "admin",
+      "full_name": "System Super Administrator",
+      "role": "Super Admin",
+      "branch_id": 1,
+      "branch_name": "Tiruvarur",
+      "login_date": "2026-12-28",
+      "login_month": "2026-12",
+      "login_time": "20:34:32",
+      "login_at": "2026-12-28T15:04:32.639Z",
+      "source": "Web Browser",
+      "device": "Desktop (Google Chrome)",
+      "ip_address": "127.0.0.1",
+      "attendance_auto_marked": true,
+      "status": "success"
+    },
     {
       "id": 64,
       "staff_id": 1,
@@ -2063,7 +2109,7 @@
       "group": "Current Assets",
       "type": "Asset",
       "opening_balance": 0,
-      "current_balance": -359386
+      "current_balance": -360042
     },
     {
       "id": 2,
@@ -2074,7 +2120,7 @@
       "group": "Loans & Advances",
       "type": "Asset",
       "opening_balance": 0,
-      "current_balance": 381625
+      "current_balance": 382281
     },
     {
       "id": 3,
@@ -2210,6 +2256,21 @@
     }
   ],
   "vouchers": [
+    {
+      "id": 70,
+      "voucher_no": "VCH-2026-170",
+      "company_id": 1,
+      "company_name": "K.R ADAGU KADAI",
+      "date": "2025-12-01",
+      "type": "Payment",
+      "debit_ledger": "Gold Loan Principal Advance",
+      "credit_ledger": "Cash in Hand (Safe Vault)",
+      "amount": 656,
+      "mode": "Cash",
+      "ref_no": "PKT-2026-0021",
+      "party": "boobalaki",
+      "narration": "[KR] Loan disbursed via Cash for 50g net gold (PKT-2026-0021)"
+    },
     {
       "id": 69,
       "voucher_no": "VCH-2026-169",
@@ -3250,6 +3311,31 @@
   "accounts": [],
   "customers": [
     {
+      "id": 25,
+      "customer_code": "CUST-1025",
+      "branch_location_id": 1,
+      "branch_id": 1,
+      "full_name": "boobalaki",
+      "relative_relation": "S/O",
+      "relative_name": "selam",
+      "phone": "9745638272",
+      "secondary_phone": "",
+      "email": "",
+      "aadhaar_number": "",
+      "pan_number": "",
+      "address": "thiruvaru, Mambalam, Chennai, Chennai, Tamil Nadu - 600001",
+      "landmark": "",
+      "city": "thiruvaru",
+      "state": "Tamil Nadu",
+      "pincode": "600001",
+      "photo_url": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80",
+      "thumb_url": "",
+      "id_proof_type": "Aadhaar",
+      "id_proof_url": "",
+      "kyc_status": "verified",
+      "created_at": "2026-12-28T15:07:08.644Z"
+    },
+    {
       "id": 24,
       "customer_code": "CUST-1024",
       "branch_location_id": 1,
@@ -3851,6 +3937,99 @@
     }
   ],
   "pledges": [
+    {
+      "id": 21,
+      "pledge_no": "PKT-2026-0021",
+      "company_id": 1,
+      "company_name": "K.R ADAGU KADAI",
+      "customer_id": 25,
+      "customer_name": "boobalaki",
+      "customer_phone": "9745638272",
+      "scheme_id": 1,
+      "loan_date": "2025-12-01",
+      "disbursement_date": "2025-12-01",
+      "due_date": "2026-12-01",
+      "purity_karat": "Normal Silver",
+      "gross_weight": 50,
+      "stone_weight": 0,
+      "net_weight": 50,
+      "market_rate_per_gram": 175,
+      "market_valuation": 8750,
+      "ltv_percent": 75,
+      "max_eligible_loan": 6563,
+      "loan_amount": 656,
+      "current_principal_balance": 656,
+      "interest_rate_monthly": 2,
+      "processing_fee": 0,
+      "doc_charges": 0,
+      "doc_fee": 0,
+      "appraisal_fee": 0,
+      "interest_method": "post",
+      "customer_photo_url": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80",
+      "customer_thumb_url": "",
+      "advance_interest_deducted": 0,
+      "net_disbursed_amount": 656,
+      "payment_mode": "cash",
+      "transaction_ref": "",
+      "loan_repayment_type": "interest",
+      "emi_tenure_months": 0,
+      "emi_amount": 0,
+      "emi_schedule": [],
+      "part_release_history": [],
+      "packet_barcode": "PKT20260021BARCODE",
+      "vault_location": "Vault-A / Shelf-2 / Locker-08",
+      "jewel_photo_url": "",
+      "jewel_photos": [],
+      "customer_signature_url": "",
+      "document_checklist": {
+        "id_proof": true,
+        "address_proof": true,
+        "jewel_photo": false,
+        "signed_receipt": false
+      },
+      "location_id": 1,
+      "status": "active",
+      "item_summary": "2 silver chain",
+      "items": [
+        {
+          "id": 1,
+          "item_type": "silver chain",
+          "item_description": "22K Hallmarked Pair Bangles",
+          "quantity": 2,
+          "gross_weight": 50,
+          "stone_weight": 0,
+          "net_weight": 50,
+          "purity": "Normal Silver",
+          "damage": "None / Good Condition",
+          "market_rate_per_gram": 0,
+          "market_valuation": 0,
+          "weight_capture_mode": "manual",
+          "scale_reading_at": null,
+          "status": "active"
+        }
+      ],
+      "weight_capture_mode": "manual",
+      "scale_model": "",
+      "scale_reading_at": null,
+      "repledge_id": null,
+      "notes": "",
+      "created_at": "2026-12-28T15:07:08.659Z",
+      "updated_at": "2026-12-28T15:07:33.286Z",
+      "audit_logs": [
+        {
+          "id": "AUD-1798470453284-697",
+          "action": "edited",
+          "reason": "Updated loan PKT-2026-0021 via Loan Edit screen",
+          "changes": "Updated appraisal/locker/terms",
+          "staff_id": 1,
+          "staff_code": "STF-01",
+          "staff_name": "System Super Administrator",
+          "staff_role": "Super Admin",
+          "timestamp": "2026-12-28T15:07:33.284Z",
+          "formatted_time": "28 Dec 2026, 08:37:33 pm"
+        }
+      ]
+    },
     {
       "id": 20,
       "pledge_no": "PKT-2026-0020",
@@ -5936,7 +6115,7 @@
   "auctions": [],
   "dayClosings": [],
   "branchCashBalances": {
-    "1": -357886
+    "1": -358542
   },
   "branchBankBalances": {},
   "branchTransfers": [],

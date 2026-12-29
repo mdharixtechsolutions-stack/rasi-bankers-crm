@@ -386,7 +386,7 @@ export default function PledgeForm({
           purity: it.purity || normalizedPurity,
           market_rate_per_gram: Number(it.market_rate_per_gram) || 0,
           market_valuation: Number(it.market_valuation) || 0,
-          rate_source: it.rate_source || 'auto',
+          rate_source: it.rate_source === 'manual' ? 'manual' : 'auto',
           damage: it.damage || it.damage_condition || it.item_condition || 'None / Good Condition',
           weight_capture_mode: it.weight_capture_mode || editingPledge.weight_capture_mode || 'manual',
           scale_reading_at: it.scale_reading_at || editingPledge.scale_reading_at || null,
@@ -1032,7 +1032,9 @@ export default function PledgeForm({
     const nextTotalGross = updated.reduce((s, it) => s + (Number(it.gross_weight) || 0), 0);
     const nextTotalStone = updated.reduce((s, it) => s + (Number(it.stone_weight) || 0), 0);
     const nextTotalNet = Math.max(0, nextTotalGross - nextTotalStone);
-    const nextValuation = Math.round(nextTotalNet * currentGoldRate);
+    const nextValuation = Math.round(updated.reduce((sum, it) => (
+      sum + (Number(it.net_weight) || 0) * rateForItem(it)
+    ), 0));
     const nextMaxLoan = Math.round(nextValuation * (ltvPercent / 100));
 
     if (!sanctionedLoan || Number(sanctionedLoan) === Number(maxEligibleLoan) || Number(sanctionedLoan) === 0) {

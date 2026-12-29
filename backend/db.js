@@ -595,6 +595,7 @@ async function autoInitMySqlSchema(connection) {
       purity VARCHAR(20) DEFAULT '22K (916)',
       market_rate_per_gram DECIMAL(10, 2) DEFAULT 0.00,
       market_valuation DECIMAL(12, 2) DEFAULT 0.00,
+      rate_source VARCHAR(20) NOT NULL DEFAULT 'auto',
       photo_url LONGTEXT,
       FOREIGN KEY (pledge_id) REFERENCES pledges(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`,
@@ -689,7 +690,8 @@ async function autoInitMySqlSchema(connection) {
   try {
     for (const columnSql of [
       'ALTER TABLE pledge_items ADD COLUMN market_rate_per_gram DECIMAL(10,2) DEFAULT 0.00',
-      'ALTER TABLE pledge_items ADD COLUMN market_valuation DECIMAL(12,2) DEFAULT 0.00'
+      'ALTER TABLE pledge_items ADD COLUMN market_valuation DECIMAL(12,2) DEFAULT 0.00',
+      "ALTER TABLE pledge_items ADD COLUMN rate_source VARCHAR(20) NOT NULL DEFAULT 'auto'"
     ]) {
       try { await connection.query(columnSql); } catch (columnErr) {
         if (!String(columnErr.message || '').toLowerCase().includes('duplicate column')) throw columnErr;

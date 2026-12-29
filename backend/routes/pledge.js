@@ -447,7 +447,7 @@ router.get('/', (req, res) => {
 });
 
 // GET pledge details by ID
-router.get('/:id', (req, res) => {
+router.get('/:id', async (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     const store = getStore();
@@ -457,8 +457,20 @@ router.get('/:id', (req, res) => {
       return res.status(404).json({ error: 'Pledge packet not found' });
     }
 
-    const enriched = buildEnrichedPledge(pledge, store);
-    const scheme = store.schemes.find((s) => s.id === pledge.scheme_id);
+    let pledgeForResponse = pledge;
+    const dbItems = await query(
+      `SELECT id, pledge_id, jewel_master_id, item_type, item_description, quantity,
+        gross_weight, stone_weight, net_weight, purity, market_rate_per_gram, market_valuation, rate_source,
+        photo_url
+       FROM pledge_items WHERE pledge_id = ? ORDER BY id ASC`,
+      [id]
+    );
+    if (Array.isArray(dbItems) && dbItems.length > 0) {
+      pledgeForResponse = { ...pledge, items: dbItems };
+    }
+
+    const enriched = buildEnrichedPledge(pledgeForResponse, store);
+    const scheme = store.schemes.find((s) => s.id === pledgeForResponse.scheme_id);
 
     return res.json({
       ...enriched,
@@ -822,6 +834,16 @@ router.put('/:id', requireCrudPermission('pledge', 'edit'), async (req, res) => 
     const existing = store.pledges[idx];
     const body = req.body || {};
 
+    // MySQL is authoritative for appraisal rows when available. Hydrate the
+    // current IDs before computing the update diff so unchanged rows retain IDs.
+    const persistedItemRows = await query(
+      'SELECT id, pledge_id, jewel_master_id, item_type, item_description, quantity, gross_weight, stone_weight, net_weight, purity, market_rate_per_gram, market_valuation, photo_url FROM pledge_items WHERE pledge_id = ? ORDER BY id ASC',
+      [id]
+    );
+    if (Array.isArray(persistedItemRows) && persistedItemRows.length > 0) {
+      existing.items = persistedItemRows;
+    }
+
     // Released/closed packets are historical accounting records. They must be
     // changed through the settlement/release workflow so their vouchers and
     // ledgers are not rewritten by the general appraisal editor.
@@ -890,9 +912,10 @@ router.put('/:id', requireCrudPermission('pledge', 'edit'), async (req, res) => 
 
     // Items & weights
     let nextItems = Array.isArray(existing.items) ? existing.items : [];
-    if (Array.isArray(body.items) && body.items.length > 0) {
+    if (Array.isArray(body.items)) {
       nextItems = body.items.map((it, itemIdx) => ({
         id: Number(it.id) || itemIdx + 1,
+        jewel_master_id: Number(it.jewel_master_id) || null,
         item_type: String(it.item_type || 'Ornament').trim(),
         item_description: String(it.item_description || `${it.purity || purity_karat} Gold Item`).trim(),
         quantity: Math.max(1, Number(it.quantity) || 1),
@@ -907,7 +930,8 @@ router.put('/:id', requireCrudPermission('pledge', 'edit'), async (req, res) => 
         purity: String(it.purity || purity_karat),
         damage: String(it.damage || it.damage_condition || it.item_condition || 'None / Good Condition').trim(),
         market_rate_per_gram: Math.max(0, Number(it.market_rate_per_gram) || 0),
-        market_valuation: Math.max(0, Number(it.market_valuation) || 0),
+        market_valuation: 0,
+        rate_source: it.rate_source === 'manual' ? 'manual' : 'auto',
         weight_capture_mode: it.weight_capture_mode || (body.weight_capture_mode !== undefined ? body.weight_capture_mode : 'manual'),
         scale_reading_at: it.scale_reading_at || null,
         status: it.status === 'released' ? 'released' : 'active'
@@ -919,9 +943,16 @@ router.put('/:id', requireCrudPermission('pledge', 'edit'), async (req, res) => 
     const itemsStone = activeItems.reduce((sum, it) => sum + Number(it.stone_weight || 0), 0);
     const itemsNet = activeItems.reduce((sum, it) => sum + Number(it.net_weight || 0), 0);
 
-    const gross = body.gross_weight !== undefined ? Math.max(0, Number(body.gross_weight)) : (activeItems.length > 0 ? Number(itemsGross.toFixed(2)) : Number(existing.gross_weight || 0));
-    const stone = body.stone_weight !== undefined ? Math.max(0, Number(body.stone_weight)) : (activeItems.length > 0 ? Number(itemsStone.toFixed(2)) : Number(existing.stone_weight || 0));
-    const net = body.net_weight !== undefined ? Math.max(0, Number(body.net_weight)) : (activeItems.length > 0 ? Number(itemsNet.toFixed(2)) : Math.max(0, Number((gross - stone).toFixed(2))));
+    const hasItemPayload = Array.isArray(body.items);
+    const gross = body.gross_weight !== undefined
+      ? Math.max(0, Number(body.gross_weight))
+      : hasItemPayload ? Number(itemsGross.toFixed(3)) : Number(existing.gross_weight || 0);
+    const stone = body.stone_weight !== undefined
+      ? Math.max(0, Number(body.stone_weight))
+      : hasItemPayload ? Number(itemsStone.toFixed(3)) : Number(existing.stone_weight || 0);
+    const net = body.net_weight !== undefined
+      ? Math.max(0, Number(body.net_weight))
+      : hasItemPayload ? Number(itemsNet.toFixed(3)) : Math.max(0, Number((gross - stone).toFixed(3)));
 
     if (Number.isNaN(net) || net < 0) {
       return res.status(400).json({ error: 'Net gold weight cannot be negative' });
@@ -930,7 +961,18 @@ router.put('/:id', requireCrudPermission('pledge', 'edit'), async (req, res) => 
     const goldRate = body.market_rate_per_gram !== undefined
       ? Math.max(1, Number(body.market_rate_per_gram))
       : Number(existing.market_rate_per_gram || (purity_karat === '24K' ? store.goldRates.rate24k : purity_karat === '18K' ? store.goldRates.rate18k : store.goldRates.rate22k));
-    const valuation = body.market_valuation !== undefined ? Math.max(0, Math.round(Number(body.market_valuation))) : Math.round(net * goldRate);
+    const itemValuation = activeItems.reduce((sum, item) => {
+      const itemPurity = String(item.purity || item.item_type || purity_karat).toUpperCase();
+      const itemRate = Number(item.market_rate_per_gram) > 0
+        ? Number(item.market_rate_per_gram)
+        : itemPurity.includes('SILVER')
+          ? Number(store.goldRates?.silverRatePerGram || 96)
+          : goldRate;
+      item.market_rate_per_gram = itemRate;
+      item.market_valuation = Math.round(Number(item.net_weight || 0) * itemRate);
+      return sum + item.market_valuation;
+    }, 0);
+    const valuation = hasItemPayload ? Math.max(0, Math.round(itemValuation)) : Math.round(net * goldRate);
     const ltv = body.ltv_percent !== undefined ? Math.max(1, Math.min(100, Number(body.ltv_percent))) : Number(existing.ltv_percent || 75);
     const maxLoan = Math.round(valuation * (ltv / 100));
 
@@ -1142,18 +1184,58 @@ router.put('/:id', requireCrudPermission('pledge', 'edit'), async (req, res) => 
         ]
       );
       if (Array.isArray(updatedPledge.items)) {
-        await run('DELETE FROM pledge_items WHERE pledge_id = ?', [id]);
-        for (const item of updatedPledge.items) {
+        const existingItemIds = new Set(
+          (Array.isArray(existing.items) ? existing.items : [])
+            .map((item) => Number(item.id))
+            .filter((itemId) => Number.isFinite(itemId) && itemId > 0)
+        );
+        const nextItemIds = updatedPledge.items
+          .map((item) => Number(item.id))
+          .filter((itemId) => Number.isFinite(itemId) && itemId > 0 && existingItemIds.has(itemId));
+
+        if (nextItemIds.length > 0) {
+          const placeholders = nextItemIds.map(() => '?').join(',');
           await run(
-            `INSERT INTO pledge_items
-              (pledge_id, item_type, item_description, quantity, gross_weight, stone_weight, net_weight, purity, market_rate_per_gram, market_valuation)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [id, item.item_type || 'Ornament', item.item_description || `${item.purity || updatedPledge.purity_karat} Gold Item`,
-              Number(item.quantity) || 1, Number(item.gross_weight) || 0, Number(item.stone_weight) || 0,
-              Number(item.net_weight) || 0, item.purity || updatedPledge.purity_karat,
-              Number(item.market_rate_per_gram || updatedPledge.market_rate_per_gram || 0),
-              Number(item.market_valuation || 0)]
+            `DELETE FROM pledge_items WHERE pledge_id = ? AND id NOT IN (${placeholders})`,
+            [id, ...nextItemIds]
           );
+        } else {
+          await run('DELETE FROM pledge_items WHERE pledge_id = ?', [id]);
+        }
+
+        for (const item of updatedPledge.items) {
+          const itemParams = [
+            item.jewel_master_id || null,
+            item.item_type || 'Ornament',
+            item.item_description || `${item.purity || updatedPledge.purity_karat} Gold Item`,
+            Number(item.quantity) || 1,
+            Number(item.gross_weight) || 0,
+            Number(item.stone_weight) || 0,
+            Number(item.net_weight) || 0,
+            item.purity || updatedPledge.purity_karat,
+            Number(item.market_rate_per_gram || updatedPledge.market_rate_per_gram || 0),
+            Number(item.market_valuation || 0),
+            item.rate_source === 'manual' ? 'manual' : 'auto',
+            item.photo_url || null
+          ];
+          const itemId = Number(item.id);
+          if (existingItemIds.has(itemId)) {
+            await run(
+              `UPDATE pledge_items SET jewel_master_id = ?, item_type = ?, item_description = ?, quantity = ?,
+                gross_weight = ?, stone_weight = ?, net_weight = ?, purity = ?,
+                market_rate_per_gram = ?, market_valuation = ?, rate_source = ?, photo_url = ?
+               WHERE id = ? AND pledge_id = ?`,
+              [...itemParams, itemId, id]
+            );
+          } else {
+            const [insertResult] = await run(
+              `INSERT INTO pledge_items
+                (pledge_id, jewel_master_id, item_type, item_description, quantity, gross_weight, stone_weight, net_weight, purity, market_rate_per_gram, market_valuation, rate_source, photo_url)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              [id, ...itemParams]
+            );
+            if (insertResult?.insertId) item.id = insertResult.insertId;
+          }
         }
       }
     });

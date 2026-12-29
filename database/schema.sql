@@ -152,6 +152,7 @@ CREATE TABLE IF NOT EXISTS pledge_items (
   net_weight DECIMAL(8, 3) NOT NULL,
   market_rate_per_gram DECIMAL(10, 2) DEFAULT 0.00,
   market_valuation DECIMAL(12, 2) DEFAULT 0.00,
+  rate_source VARCHAR(20) NOT NULL DEFAULT 'auto',
   purity VARCHAR(20) DEFAULT '22K (916)',
   photo_url LONGTEXT COMMENT 'Individual jewel photo filepath',
   FOREIGN KEY (pledge_id) REFERENCES pledges(id) ON DELETE CASCADE
