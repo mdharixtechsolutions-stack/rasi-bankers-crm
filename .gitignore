@@ -4,3 +4,5 @@ dist/
 *.log
 uploads/
 *.apk
+
+data/pledge360_store.json
