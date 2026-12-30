@@ -118,11 +118,11 @@ export default function CustomerManager({
     address: '',
     door_no: '',
     area: '',
-    taluk: 'Mambalam',
-    city: 'Chennai',
-    district: 'Chennai',
+    taluk: 'Tiruvarur',
+    city: 'Tiruvarur',
+    district: 'Tiruvarur',
     state: 'Tamil Nadu',
-    pincode: '600001',
+    pincode: '610001',
     landmark: '',
     photo_url: '',
     thumb_url: '',
@@ -160,11 +160,11 @@ export default function CustomerManager({
       address: '',
       door_no: '',
       area: '',
-      taluk: 'Mambalam',
-      city: 'Chennai',
-      district: 'Chennai',
+      taluk: 'Tiruvarur',
+      city: 'Tiruvarur',
+      district: 'Tiruvarur',
       state: 'Tamil Nadu',
-      pincode: '600001',
+      pincode: '610001',
       landmark: '',
       photo_url: '',
       thumb_url: '',
@@ -190,11 +190,11 @@ export default function CustomerManager({
       address: customer.address || '',
       door_no: customer.door_no || '',
       area: customer.area || '',
-      taluk: customer.taluk || 'Mambalam',
-      city: customer.city || 'Chennai',
-      district: customer.district || 'Chennai',
+      taluk: customer.taluk || 'Tiruvarur',
+      city: customer.city || 'Tiruvarur',
+      district: customer.district || 'Tiruvarur',
       state: customer.state || 'Tamil Nadu',
-      pincode: customer.pincode || '600001',
+      pincode: customer.pincode || '610001',
       landmark: customer.landmark || '',
       photo_url: customer.photo_url || '',
       thumb_url: customer.thumb_url || '',
@@ -961,12 +961,12 @@ export default function CustomerManager({
               <div className="space-y-1">
                 <CascadingLocationSelector
                   state={formData.state || 'Tamil Nadu'}
-                  district={formData.district || 'Chennai'}
-                  city={formData.city || 'Chennai'}
-                  taluk={formData.taluk || 'Mambalam'}
+                  district={formData.district || 'Tiruvarur'}
+                  city={formData.city || 'Tiruvarur'}
+                  taluk={formData.taluk || 'Tiruvarur'}
                   area={formData.area || ''}
                   doorNo={formData.door_no || ''}
-                  pincode={formData.pincode || '600001'}
+                  pincode={formData.pincode || '610001'}
                   onChange={(loc) => {
                     setFormData((prev) => ({
                       ...prev,

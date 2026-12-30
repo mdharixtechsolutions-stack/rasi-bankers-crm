@@ -137,11 +137,11 @@ export default function PledgeForm({
     pan_number: '',
     door_no: '',
     area: '',
-    taluk: 'Mambalam',
-    city: 'Chennai',
-    district: 'Chennai',
+    taluk: 'Tiruvarur',
+    city: 'Tiruvarur',
+    district: 'Tiruvarur',
     state: 'Tamil Nadu',
-    pincode: '600001',
+    pincode: '610001',
     address: '',
     photo_url: '',
     thumb_url: '',
@@ -1996,12 +1996,12 @@ export default function PledgeForm({
               <div className="text-xs space-y-1">
                 <CascadingLocationSelector
                   state={newCustForm.state || 'Tamil Nadu'}
-                  district={newCustForm.district || 'Chennai'}
-                  city={newCustForm.city || 'Chennai'}
-                  taluk={newCustForm.taluk || 'Mambalam'}
+                  district={newCustForm.district || 'Tiruvarur'}
+                  city={newCustForm.city || 'Tiruvarur'}
+                  taluk={newCustForm.taluk || 'Tiruvarur'}
                   area={newCustForm.area || ''}
                   doorNo={newCustForm.door_no || ''}
-                  pincode={newCustForm.pincode || '600001'}
+                  pincode={newCustForm.pincode || '610001'}
                   onChange={(loc) => {
                     setNewCustForm((prev) => ({
                       ...prev,

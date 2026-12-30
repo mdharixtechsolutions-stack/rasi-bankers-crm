@@ -24,6 +24,7 @@ export const DEFAULT_GEO_LOCATIONS = {
     { id: 'TN-TVR', state_id: 'TN', state_name: 'Tamil Nadu', name: 'Tiruvallur' },
     { id: 'TN-VLR', state_id: 'TN', state_name: 'Tamil Nadu', name: 'Vellore' },
     { id: 'TN-TNJ', state_id: 'TN', state_name: 'Tamil Nadu', name: 'Thanjavur' },
+    { id: 'TN-TVU', state_id: 'TN', state_name: 'Tamil Nadu', name: 'Tiruvarur' },
     // Other States
     { id: 'KA-BLR', state_id: 'KA', state_name: 'Karnataka', name: 'Bengaluru Urban' },
     { id: 'KL-EKM', state_id: 'KL', state_name: 'Kerala', name: 'Ernakulam' },
@@ -40,6 +41,7 @@ export const DEFAULT_GEO_LOCATIONS = {
     { id: 'CITY-MDU', district_id: 'TN-MDU', state_id: 'TN', name: 'Madurai' },
     { id: 'CITY-SLM', district_id: 'TN-SLM', state_id: 'TN', name: 'Salem' },
     { id: 'CITY-TRY', district_id: 'TN-TRY', state_id: 'TN', name: 'Trichy' },
+    { id: 'CITY-TVU', district_id: 'TN-TVU', state_id: 'TN', name: 'Tiruvarur' },
     // Other Cities
     { id: 'CITY-BLR', district_id: 'KA-BLR', state_id: 'KA', name: 'Bengaluru' },
     { id: 'CITY-KOC', district_id: 'KL-EKM', state_id: 'KL', name: 'Kochi' },
@@ -78,6 +80,7 @@ export const DEFAULT_GEO_LOCATIONS = {
     // Trichy Taluks
     { id: 'TLK-TRE', city_id: 'CITY-TRY', district_id: 'TN-TRY', state_id: 'TN', name: 'Trichy East' },
     { id: 'TLK-TRW', city_id: 'CITY-TRY', district_id: 'TN-TRY', state_id: 'TN', name: 'Trichy West' },
+    { id: 'TLK-TVU', city_id: 'CITY-TVU', district_id: 'TN-TVU', state_id: 'TN', name: 'Tiruvarur' },
     { id: 'TLK-SRG', city_id: 'CITY-TRY', district_id: 'TN-TRY', state_id: 'TN', name: 'Srirangam' },
     // Other Taluks
     { id: 'TLK-BLS', city_id: 'CITY-BLR', district_id: 'KA-BLR', state_id: 'KA', name: 'Bengaluru South' },
@@ -89,13 +92,19 @@ export const DEFAULT_GEO_LOCATIONS = {
 
 let cachedGeoLocations = { ...DEFAULT_GEO_LOCATIONS };
 
+function includeTiruvarur(items, defaults, id) {
+  const list = Array.isArray(items) && items.length > 0 ? items : defaults;
+  const location = defaults.find((item) => item.id === id);
+  return location && !list.some((item) => item.id === id) ? [...list, location] : list;
+}
+
 export function setCachedGeoLocations(data) {
   if (data && typeof data === 'object') {
     cachedGeoLocations = {
       states: Array.isArray(data.states) && data.states.length > 0 ? data.states : DEFAULT_GEO_LOCATIONS.states,
-      districts: Array.isArray(data.districts) && data.districts.length > 0 ? data.districts : DEFAULT_GEO_LOCATIONS.districts,
-      cities: Array.isArray(data.cities) && data.cities.length > 0 ? data.cities : DEFAULT_GEO_LOCATIONS.cities,
-      taluks: Array.isArray(data.taluks) && data.taluks.length > 0 ? data.taluks : DEFAULT_GEO_LOCATIONS.taluks
+      districts: includeTiruvarur(data.districts, DEFAULT_GEO_LOCATIONS.districts, 'TN-TVU'),
+      cities: includeTiruvarur(data.cities, DEFAULT_GEO_LOCATIONS.cities, 'CITY-TVU'),
+      taluks: includeTiruvarur(data.taluks, DEFAULT_GEO_LOCATIONS.taluks, 'TLK-TVU')
     };
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('pledge360-geo-updated'));

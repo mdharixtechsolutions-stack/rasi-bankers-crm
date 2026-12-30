@@ -18,9 +18,9 @@ import { MapPin, Building, Globe, Navigation } from 'lucide-react';
  */
 export default function CascadingLocationSelector({
   state = 'Tamil Nadu',
-  district = 'Chennai',
-  city = 'Chennai',
-  taluk = 'Mambalam',
+  district = 'Tiruvarur',
+  city = 'Tiruvarur',
+  taluk = 'Tiruvarur',
   area = '',
   doorNo = '',
   pincode = '',
@@ -29,9 +29,9 @@ export default function CascadingLocationSelector({
   compact = false
 }) {
   const [selectedState, setSelectedState] = useState(state || 'Tamil Nadu');
-  const [selectedDistrict, setSelectedDistrict] = useState(district || 'Chennai');
-  const [selectedCity, setSelectedCity] = useState(city || 'Chennai');
-  const [selectedTaluk, setSelectedTaluk] = useState(taluk || 'Mambalam');
+  const [selectedDistrict, setSelectedDistrict] = useState(district || 'Tiruvarur');
+  const [selectedCity, setSelectedCity] = useState(city || 'Tiruvarur');
+  const [selectedTaluk, setSelectedTaluk] = useState(taluk || 'Tiruvarur');
   const [areaText, setAreaText] = useState(area || '');
   const [doorNoText, setDoorNoText] = useState(doorNo || '');
   const [pincodeText, setPincodeText] = useState(pincode || '');
