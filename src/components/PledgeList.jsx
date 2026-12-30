@@ -8,7 +8,6 @@ import {
   Eye,
   CreditCard,
   Plus,
-  Barcode,
   Edit3,
   Trash2,
   AlertCircle,
@@ -135,7 +134,6 @@ export default function PledgeList({
   const buildPledgeExportRows = () => {
     const headers = [
       'Pledge No',
-      'Packet Barcode',
       'Customer ID',
       'Borrower Name',
       'Phone',
@@ -152,7 +150,6 @@ export default function PledgeList({
     ];
     const rows = filteredPledges.map((p) => [
       p.pledge_no || '',
-      p.packet_barcode || p.pledge_no || '',
       p.customer_code || '',
       p.customer_name || '',
       p.customer_phone || '',
@@ -350,7 +347,7 @@ export default function PledgeList({
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10.5px] bg-slate-50">
-                <th className="px-2 py-2.5">Packet &amp; Barcode</th>
+                <th className="px-2 py-2.5">Loan Number</th>
                 <th className="px-2 py-2.5">Borrower (e-KYC)</th>
                 <th className="px-2 py-2.5">Certified Gold Wt</th>
                 <th className="px-2 py-2.5 text-right">Principal &amp; Accrual (₹)</th>
@@ -382,10 +379,6 @@ export default function PledgeList({
                         >
                           {p.pledge_no}
                         </button>
-                        <span className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
-                          <Barcode className="w-3 h-3 text-slate-400" />
-                          {p.packet_barcode || p.pledge_no}
-                        </span>
                       </td>
 
                       <td className="px-2 py-2.5">

@@ -530,6 +530,7 @@ export const api = {
         body: JSON.stringify(data)
       });
     } catch (err) {
+      if (typeof navigator === 'undefined' || navigator.onLine) throw err;
       // Offline fallback: save to local outbox and local cache
       const branchId = data.location_id || 1;
       const offlineId = Date.now();
@@ -564,7 +565,7 @@ export const api = {
         created_at: new Date().toISOString()
       };
 
-      await syncEngine.enqueueAction('CREATE_PLEDGE', { ...data, pledge_no: offlinePacketNo }, branchId);
+      await syncEngine.enqueueAction('CREATE_PLEDGE', { ...data, pledge_no: offlinePacketNo }, branchId, data.client_txn_id);
       const cached = (await localDb.getCachedData('pledges', 'all')) || [];
       cached.unshift(offlinePledge);
       await localDb.setCachedData('pledges', cached, 'all');

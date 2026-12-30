@@ -182,7 +182,7 @@ const store = {
       license_no: 'PB/TNJ/2026/891',
       gst_no: '33AAACP3601K1Z5',
       logo_url: '',
-      pledge_prefix: 'PKT',
+      pledge_prefix: 'LOAN NUM',
       repledge_prefix: 'RPL',
       receipt_prefix: 'RCP',
       voucher_prefix: 'VCH',
@@ -200,7 +200,7 @@ const store = {
     upi_id: 'srimurugangold@upi',
     address: '1A, Mel Veethi, Tiruvarur – 610 001, Tamil Nadu, India.',
     receipt_printer_type: 'laser_a4',
-    auto_barcode_prefix: 'PKT',
+    auto_barcode_prefix: 'LOAN NUM',
     enable_photo_mandatory: 1,
     multi_language: {
       default_language: 'en',
@@ -209,7 +209,8 @@ const store = {
     },
     prefix_settings: {
       customer_prefix: 'CUST',
-      pledge_prefix: 'PKT',
+      pledge_prefix: 'LOAN NUM',
+      pledge_next_number: 1,
       repledge_prefix: 'RPL',
       receipt_prefix: 'RCP',
       voucher_prefix: 'VCH',

@@ -131,8 +131,8 @@ export async function flushOutbox() {
 /**
  * Enqueue an operational mutation locally and auto-flush if connected
  */
-export async function enqueueAction(actionType, payload, branchId = 1) {
-  const clientTxnId = `txn-b${branchId}-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
+export async function enqueueAction(actionType, payload, branchId = 1, transactionId = null) {
+  const clientTxnId = transactionId || `txn-b${branchId}-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
 
   const outboxEntry = await localDb.enqueueOutbox({
     clientTxnId,

@@ -150,7 +150,7 @@ export default function StaffSettingsView({
     gst_no: '',
     logo_url: '',
     payment_qr_image: '',
-    pledge_prefix: 'PKT',
+    pledge_prefix: 'LOAN NUM',
     repledge_prefix: 'RPL',
     receipt_prefix: 'RCP',
     voucher_prefix: 'VCH',
@@ -227,8 +227,8 @@ export default function StaffSettingsView({
 
   const [prefixSettings, setPrefixSettings] = useState({
     customer_prefix: 'CUST',
-    pledge_prefix: 'PKT',
-    pledge_no_format: 'prefix_year_serial',
+    pledge_prefix: 'LOAN NUM',
+    pledge_next_number: 1,
     repledge_prefix: 'RPL',
     receipt_prefix: 'RCP',
     voucher_prefix: 'VCH',
@@ -2132,11 +2132,7 @@ export default function StaffSettingsView({
                       {
                         key: 'pledge_prefix',
                         label: 'Pledge / Loan No Prefix',
-                        sample: (v) => {
-                          if (prefixSettings.pledge_no_format === 'loan_no_serial') return 'LOAN NO - 0001';
-                          if (prefixSettings.pledge_no_format === 'prefix_serial') return `${v || 'PKT'}-0001`;
-                          return `${v || 'PKT'}-2026-0004`;
-                        }
+                        sample: (v) => `${v || 'LOAN NUM'} ${String(Math.max(1, Number(prefixSettings.pledge_next_number) || 1)).padStart(3, '0')}`
                       },
                       { key: 'repledge_prefix', label: 'Repledge Ref Prefix', sample: (v) => `${v || 'RPL'}-BANK-2026-02` },
                       { key: 'receipt_prefix', label: 'Repayment Receipt Prefix', sample: (v) => `${v || 'RCP'}-2026-0002` },
@@ -2147,49 +2143,40 @@ export default function StaffSettingsView({
                         <label className="block font-bold text-slate-700">{field.label}</label>
                         <input
                           type="text"
-                          maxLength={8}
+                          maxLength={field.key === 'pledge_prefix' ? 16 : 8}
                           value={prefixSettings[field.key] || ''}
                           onChange={(e) =>
                             setPrefixSettings({
                               ...prefixSettings,
-                              [field.key]: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+                              [field.key]: field.key === 'pledge_prefix'
+                                ? e.target.value.toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ')
+                                : e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
                             })
                           }
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-mono font-bold text-slate-900 focus:outline-none focus:border-amber-500"
                         />
+                        {field.key === 'pledge_prefix' && (
+                          <div className="space-y-1">
+                            <label className="block font-semibold text-slate-600">Next Loan Number</label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              maxLength={9}
+                              value={prefixSettings.pledge_next_number ?? '1'}
+                              onChange={(e) => setPrefixSettings({
+                                ...prefixSettings,
+                                pledge_next_number: e.target.value.replace(/\D/g, '')
+                              })}
+                              className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-mono font-bold text-slate-900 focus:outline-none focus:border-amber-500"
+                            />
+                          </div>
+                        )}
                         <p className="text-[11px] text-slate-500">
                           Next format: <span className="font-mono font-bold text-amber-800">{field.sample(prefixSettings[field.key])}</span>
                         </p>
                       </div>
                     ))}
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
-                    <label className="block font-bold text-slate-800">Loan No Format</label>
-                    <select
-                      value={prefixSettings.pledge_no_format || 'prefix_year_serial'}
-                      onChange={(e) =>
-                        setPrefixSettings({
-                          ...prefixSettings,
-                          pledge_no_format: e.target.value
-                        })
-                      }
-                      className="w-full md:w-96 px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold text-slate-900 focus:outline-none focus:border-amber-500"
-                    >
-                      <option value="prefix_year_serial">{`${prefixSettings.pledge_prefix || 'PKT'}-2026-0001 (Prefix + Year + Serial)`}</option>
-                      <option value="prefix_serial">{`${prefixSettings.pledge_prefix || 'PKT'}-0001 (Prefix + Serial)`}</option>
-                      <option value="loan_no_serial">LOAN NO - 0001 (loan no - 0001)</option>
-                    </select>
-                    <p className="text-[11px] text-slate-600">
-                      Preview for new loans:{' '}
-                      <span className="font-mono font-bold text-amber-800">
-                        {prefixSettings.pledge_no_format === 'loan_no_serial'
-                          ? 'LOAN NO - 0001'
-                          : prefixSettings.pledge_no_format === 'prefix_serial'
-                            ? `${prefixSettings.pledge_prefix || 'PKT'}-0001`
-                            : `${prefixSettings.pledge_prefix || 'PKT'}-2026-0001`}
-                      </span>
-                    </p>
                   </div>
 
                   <div className="pt-4 border-t border-slate-100 flex justify-end">

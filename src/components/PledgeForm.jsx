@@ -184,6 +184,8 @@ export default function PledgeForm({
   const [vaultLocation, setVaultLocation] = useState('Vault-A / Shelf-2 / Locker-08');
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const pledgeSubmitLockRef = useRef(false);
+  const pledgeSubmissionIdRef = useRef('');
   const [feedback, setFeedback] = useState(null);
 
   // Customer Photo (Customer Image) Upload & Camera Capture State
@@ -939,29 +941,50 @@ export default function PledgeForm({
   };
 
   const handleItemChange = (index, field, value) => {
-    const updated = [...items];
-    updated[index][field] = value;
+    const updated = items.map((item, itemIndex) => itemIndex === index ? { ...item } : item);
 
-    if (field === 'jewel_master_id') {
-      const jm = jewels.find(j => j.id === Number(value));
-      if (jm) {
-        updated[index].item_type = jm.item_name;
-        updated[index].purity = jm.standard_purity;
-        const stdPurity = String(jm.standard_purity || '');
-        const isSilverItem = String(jm.category || '').toLowerCase() === 'silver' || stdPurity.toLowerCase().includes('silver') || String(jm.item_name || '').toLowerCase().includes('silver');
-        if (isSilverItem) {
-          const silverRate = Number(goldRates?.silverRatePerGram ?? 96);
-          updated[index].market_rate_per_gram = silverRate;
-          updated[index].market_valuation = Math.round((Number(updated[index].net_weight) || 0) * silverRate);
-          updated[index].rate_source = 'auto';
-          setPurityKarat(stdPurity.toLowerCase().includes('925') ? '925 Silver' : 'Normal Silver');
-        } else if (purityKarat.toLowerCase().includes('silver')) {
-          if (stdPurity.includes('24K')) setPurityKarat('24K (999)');
-          else if (stdPurity.includes('18K')) setPurityKarat('18K (750)');
-          else if (stdPurity.includes('17K')) setPurityKarat('17K (708)');
-          else setPurityKarat('22K (916)');
-        }
-      }
+    if (field === 'jewel_master_index') {
+      const jm = jewels[Number(value)];
+      if (!jm) return;
+
+      const stdPurity = String(jm.standard_purity || '22K (916)');
+      const isSilverItem = String(jm.category || '').toLowerCase() === 'silver'
+        || stdPurity.toLowerCase().includes('silver')
+        || String(jm.item_name || '').toLowerCase().includes('silver');
+      const itemPurity = isSilverItem
+        ? (stdPurity.toLowerCase().includes('925') ? '925 Silver' : 'Normal Silver')
+        : stdPurity;
+      const itemRate = isSilverItem
+        ? Number(goldRates?.silverRatePerGram ?? 96)
+        : stdPurity.includes('24K')
+          ? Number(goldRates?.rate24k || 7850)
+          : stdPurity.includes('18K')
+            ? Number(goldRates?.rate18k || 5890)
+            : stdPurity.includes('17K')
+              ? Number(goldRates?.rate17k || Math.round(Number(goldRates?.rate24k || 7850) * (17 / 24)))
+              : Number(goldRates?.rate22k || 7200);
+
+      updated[index] = {
+        ...updated[index],
+        jewel_master_id: jm.id,
+        item_type: jm.item_name,
+        purity: itemPurity,
+        market_rate_per_gram: itemRate,
+        market_valuation: Math.round((Number(updated[index].net_weight) || 0) * itemRate),
+        rate_source: 'auto'
+      };
+      const formPurity = isSilverItem
+        ? itemPurity
+        : stdPurity.includes('24K')
+          ? '24K (999)'
+          : stdPurity.includes('18K')
+            ? '18K (750)'
+            : stdPurity.includes('17K')
+              ? '17K (708)'
+              : '22K (916)';
+      setPurityKarat(formPurity);
+    } else {
+      updated[index][field] = value;
     }
 
     if (field === 'market_rate_per_gram') {
@@ -1054,10 +1077,17 @@ export default function PledgeForm({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (pledgeSubmitLockRef.current) return;
+    pledgeSubmitLockRef.current = true;
+    if (!pledgeSubmissionIdRef.current) {
+      pledgeSubmissionIdRef.current = globalThis.crypto?.randomUUID?.()
+        || `pledge-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
     setFeedback(null);
 
     if (uploadingCustomerPhoto || uploadingJewelPhoto) {
       setFeedback({ type: 'info', message: 'Please wait until image uploads finish before saving the pledge.' });
+      pledgeSubmitLockRef.current = false;
       return;
     }
 
@@ -1083,6 +1113,7 @@ export default function PledgeForm({
       if (Object.keys(combined).length > 0) {
         setCustFieldErrors(combined);
         setFeedback({ type: 'error', message: 'Please correct the Mobile (10 digits), Aadhaar (12 digits), or PAN (ABCDE1234F) validation errors before saving.' });
+        pledgeSubmitLockRef.current = false;
         return;
       }
 
@@ -1101,6 +1132,7 @@ export default function PledgeForm({
       } catch (err) {
         setFeedback({ type: 'error', message: 'Failed to register new customer: ' + err.message });
         setIsSubmitting(false);
+        pledgeSubmitLockRef.current = false;
         return;
       }
     }
@@ -1108,16 +1140,19 @@ export default function PledgeForm({
     if (!targetCustomerId) {
       setIsSubmitting(false);
       setFeedback({ type: 'error', message: 'Please select or lookup a customer by Customer ID first.' });
+      pledgeSubmitLockRef.current = false;
       return;
     }
     if (totalNetWeight < 0 || Number.isNaN(totalNetWeight)) {
       setIsSubmitting(false);
       setFeedback({ type: 'error', message: 'Total net gold weight cannot be negative.' });
+      pledgeSubmitLockRef.current = false;
       return;
     }
     if (!sanctionedLoan || sanctionedLoan <= 0) {
       setIsSubmitting(false);
       setFeedback({ type: 'error', message: 'Please specify a valid loan amount.' });
+      pledgeSubmitLockRef.current = false;
       return;
     }
     if (!docChecklist.id_proof || !docChecklist.address_proof) {
@@ -1126,6 +1161,7 @@ export default function PledgeForm({
         type: 'error',
         message: 'Please verify both ID Proof and Address Proof in the Document Verification Checklist before completing the pledge.'
       });
+      pledgeSubmitLockRef.current = false;
       return;
     }
 
@@ -1227,6 +1263,7 @@ export default function PledgeForm({
 
       // FRESH NEW LOAN SUBMIT PATH
       const payload = {
+        client_txn_id: pledgeSubmissionIdRef.current,
         customer_id: Number(targetCustomerId),
         company_id: Number(selectedCompanyId) || companies[0]?.id || 1,
         location_id: Number(selectedLocationId) || 1,
@@ -1268,6 +1305,7 @@ export default function PledgeForm({
       };
 
       await onSavePledge(payload);
+      pledgeSubmissionIdRef.current = '';
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -1275,6 +1313,7 @@ export default function PledgeForm({
       });
     } finally {
       setIsSubmitting(false);
+      pledgeSubmitLockRef.current = false;
     }
   };
 
@@ -2409,17 +2448,28 @@ export default function PledgeForm({
                 {items.map((it, idx) => (
                   <tr key={it.id} className={`hover:bg-amber-50/30 ${activeScaleItemIndex === idx ? 'bg-indigo-50/40' : ''}`}>
                     <td className="p-2">
+                      {(() => {
+                        const matchingIndex = jewels.findIndex((j) =>
+                          String(j.id) === String(it.jewel_master_id)
+                          && String(j.item_name || '') === String(it.item_type || '')
+                        );
+                        const selectedIndex = matchingIndex >= 0
+                          ? matchingIndex
+                          : jewels.findIndex((j) => String(j.id) === String(it.jewel_master_id));
+                        return (
                       <select
-                        value={it.jewel_master_id}
-                        onChange={(e) => handleItemChange(idx, 'jewel_master_id', e.target.value)}
+                        value={String(selectedIndex >= 0 ? selectedIndex : 0)}
+                        onChange={(e) => handleItemChange(idx, 'jewel_master_index', e.target.value)}
                         className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1.5 text-xs text-slate-800 focus:bg-white focus:border-amber-500 focus:outline-none"
                       >
-                        {jewels.map(j => (
-                          <option key={j.id} value={j.id}>
+                        {jewels.map((j, jewelIndex) => (
+                          <option key={`${j.id}-${jewelIndex}`} value={String(jewelIndex)}>
                             {j.item_name} [{j.standard_purity}]
                           </option>
                         ))}
                       </select>
+                        );
+                      })()}
                       <div className="mt-1 flex items-center gap-1">
                         <span className="text-[9px] text-slate-500 whitespace-nowrap">Rate ₹/g</span>
                         <input

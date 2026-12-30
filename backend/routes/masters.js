@@ -223,7 +223,7 @@ router.post('/jewels', requirePermission('masters'), (req, res) => {
   if (!item_name) {
     return res.status(400).json({ error: 'Jewel item name is required' });
   }
-  const nextId = (store.jewelMaster?.length || 0) + 1;
+  const nextId = (store.jewelMaster || []).reduce((maxId, item) => Math.max(maxId, Number(item.id) || 0), 0) + 1;
   const newJewel = {
     id: nextId,
     category,

@@ -529,7 +529,8 @@ router.post('/', (req, res) => {
       notes = '',
       weight_capture_mode = 'manual',
       scale_model = '',
-      scale_reading_at = null
+      scale_reading_at = null,
+      client_txn_id = ''
     } = req.body;
 
     const parsedNetWeight = net_weight !== undefined && net_weight !== null && net_weight !== '' ? Number(net_weight) : 0;
@@ -538,6 +539,15 @@ router.post('/', (req, res) => {
     }
 
     const store = getStore();
+    const clientTxnId = String(client_txn_id || '').trim();
+    if (clientTxnId) {
+      const existingSubmission = store.pledges.find((p) =>
+        String(p.client_txn_id || p.clientTxnId || '') === clientTxnId
+      );
+      if (existingSubmission) {
+        return res.json({ message: 'Loan submission was already processed.', pledge: existingSubmission });
+      }
+    }
     const resolvedCompany = resolveEntryCompany(req, store, company_id);
     if (resolvedCompany.error) {
       return res.status(resolvedCompany.status || 403).json({ error: resolvedCompany.error });
@@ -569,18 +579,19 @@ router.post('/', (req, res) => {
     );
 
     const nextId = store.pledges.length > 0 ? Math.max(...store.pledges.map((p) => p.id)) + 1 : 1;
-    const companyPledgeCount = store.pledges.filter((p) => (Number(p.company_id) || 1) === company.id).length + 1;
-    const packetSerial = String(companyPledgeCount).padStart(4, '0');
-    const pktPrefix = String(company.pledge_prefix || store.settings?.prefix_settings?.pledge_prefix || store.settings?.auto_barcode_prefix || 'PKT').trim().toUpperCase();
     const year = new Date().getFullYear();
-    const pledgeNoFormat = String(store.settings?.prefix_settings?.pledge_no_format || 'prefix_year_serial');
-    const pledge_no =
-      pledgeNoFormat === 'loan_no_serial'
-        ? `LOAN NO - ${packetSerial}`
-        : pledgeNoFormat === 'prefix_serial'
-          ? `${pktPrefix}-${packetSerial}`
-          : `${pktPrefix}-${year}-${packetSerial}`;
-    const packet_barcode = `${pktPrefix}${year}${packetSerial}BARCODE`;
+    const pktPrefix = String(store.settings?.prefix_settings?.pledge_prefix || company.pledge_prefix || store.settings?.auto_barcode_prefix || 'LOAN NUM').trim().toUpperCase().replace(/\s+/g, ' ');
+    const prefixWithSpace = `${pktPrefix} `;
+    const matchingSerials = store.pledges
+      .filter((p) => (Number(p.company_id) || 1) === company.id && String(p.pledge_no || '').toUpperCase().startsWith(prefixWithSpace))
+      .map((p) => String(p.pledge_no).slice(prefixWithSpace.length))
+      .filter((serial) => /^\d+$/.test(serial))
+      .map(Number);
+    const configuredNextNumber = Math.max(1, Math.floor(Number(store.settings?.prefix_settings?.pledge_next_number) || 1));
+    const packetNumber = Math.max(configuredNextNumber, (matchingSerials.length ? Math.max(...matchingSerials) : 0) + 1);
+    const packetSerial = String(packetNumber).padStart(3, '0');
+    const pledge_no = `${pktPrefix} ${packetSerial}`;
+    const packet_barcode = pledge_no;
 
     const todayIso = new Date().toISOString().split('T')[0];
     const cleanLoanDate = normalizeDateToISO(loan_date, todayIso);
@@ -668,6 +679,7 @@ router.post('/', (req, res) => {
     const newPledge = {
       id: nextId,
       pledge_no,
+      ...(clientTxnId ? { client_txn_id: clientTxnId } : {}),
       company_id: company.id,
       company_name: company.company_name,
       customer_id: Number(customer_id),
@@ -815,6 +827,9 @@ router.post('/', (req, res) => {
         });
       }
     }
+
+    if (!store.settings.prefix_settings) store.settings.prefix_settings = {};
+    store.settings.prefix_settings.pledge_next_number = packetNumber + 1;
 
     return res.status(201).json({
       message: 'Pawn packet created and loan disbursed successfully',

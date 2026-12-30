@@ -115,6 +115,13 @@ router.post('/outbox', requireAuth, async (req, res) => {
 
         case 'CREATE_PLEDGE': {
           const p = payload || {};
+          const alreadyCreated = store.pledges.find((pledge) =>
+            String(pledge.client_txn_id || pledge.clientTxnId || '') === String(clientTxnId)
+          );
+          if (alreadyCreated) {
+            resultData = alreadyCreated;
+            break;
+          }
           let customer = null;
           if (p.customer_id) {
             customer = store.customers.find((c) => c.id === Number(p.customer_id));

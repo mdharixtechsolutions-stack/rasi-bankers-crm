@@ -16,6 +16,22 @@ function sanitizePrefix(val, fallback) {
   return PREFIX_REGEX.test(cleaned) ? cleaned : fallback;
 }
 
+function sanitizePledgePrefix(val, fallback) {
+  const cleaned = String(val || '').trim().toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ');
+  return cleaned.length >= 2 && cleaned.length <= 16 ? cleaned : fallback;
+}
+
+function getNextPledgeNumber(store, prefix, companyId, configuredNumber = 1) {
+  const prefixWithSpace = `${String(prefix || '').trim().toUpperCase().replace(/\s+/g, ' ')} `;
+  const lastUsed = (store.pledges || [])
+    .filter((pledge) => (Number(pledge.company_id) || 1) === Number(companyId)
+      && String(pledge.pledge_no || '').toUpperCase().startsWith(prefixWithSpace))
+    .map((pledge) => String(pledge.pledge_no).slice(prefixWithSpace.length))
+    .filter((serial) => /^\d+$/.test(serial))
+    .reduce((max, serial) => Math.max(max, Number(serial)), 0);
+  return Math.max(1, Math.floor(Number(configuredNumber) || 1), lastUsed + 1);
+}
+
 function buildSafeTelephonyConfig(telephony = {}) {
   const hasSid = Boolean(String(telephony.account_sid || '').trim());
   const hasKey = Boolean(String(telephony.api_key || '').trim());
@@ -42,6 +58,13 @@ router.get('/', (req, res) => {
     const s = store.settings || {};
     const companies = getAllCompanies(store);
     const defaultComp = getDefaultCompany(store);
+    const pledgePrefix = s.prefix_settings?.pledge_prefix || s.auto_barcode_prefix || 'LOAN NUM';
+    const nextPledgeNumber = getNextPledgeNumber(
+      store,
+      pledgePrefix,
+      defaultComp.id,
+      s.prefix_settings?.pledge_next_number
+    );
     const allowedIds = getAllowedCompanyIdsForUser(req.auth?.user, store);
     const permittedCompanies = companies.filter((c) => allowedIds.includes(c.id));
 
@@ -73,8 +96,8 @@ router.get('/', (req, res) => {
       },
       prefix_settings: {
         customer_prefix: s.prefix_settings?.customer_prefix || 'CUST',
-        pledge_prefix: s.prefix_settings?.pledge_prefix || s.auto_barcode_prefix || 'PKT',
-        pledge_no_format: s.prefix_settings?.pledge_no_format || 'prefix_year_serial',
+        pledge_prefix: pledgePrefix,
+        pledge_next_number: nextPledgeNumber,
         repledge_prefix: s.prefix_settings?.repledge_prefix || 'RPL',
         receipt_prefix: s.prefix_settings?.receipt_prefix || 'RCP',
         voucher_prefix: s.prefix_settings?.voucher_prefix || 'VCH',
@@ -495,12 +518,10 @@ router.put('/', requirePermission('settings'), (req, res) => {
 
     if (prefix_settings && typeof prefix_settings === 'object') {
       const current = store.settings.prefix_settings || {};
-      const allowedFormats = ['prefix_year_serial', 'prefix_serial', 'loan_no_serial'];
-      const requestedFormat = String(prefix_settings.pledge_no_format || current.pledge_no_format || 'prefix_year_serial');
       const updated = {
         customer_prefix: sanitizePrefix(prefix_settings.customer_prefix, current.customer_prefix || 'CUST'),
-        pledge_prefix: sanitizePrefix(prefix_settings.pledge_prefix, current.pledge_prefix || 'PKT'),
-        pledge_no_format: allowedFormats.includes(requestedFormat) ? requestedFormat : 'prefix_year_serial',
+        pledge_prefix: sanitizePledgePrefix(prefix_settings.pledge_prefix, current.pledge_prefix || 'LOAN NUM'),
+        pledge_next_number: Math.max(1, Math.floor(Number(prefix_settings.pledge_next_number) || Number(current.pledge_next_number) || 1)),
         repledge_prefix: sanitizePrefix(prefix_settings.repledge_prefix, current.repledge_prefix || 'RPL'),
         receipt_prefix: sanitizePrefix(prefix_settings.receipt_prefix, current.receipt_prefix || 'RCP'),
         voucher_prefix: sanitizePrefix(prefix_settings.voucher_prefix, current.voucher_prefix || 'VCH'),
