@@ -99,7 +99,7 @@ function safeCustomerProfile(c) {
     relative_name: c.relative_name || '',
     phone: c.phone,
     address: c.address || '',
-    city: c.city || 'Chennai',
+    city: c.city || 'THIRUVARUR',
     photo_url: c.photo_url || '',
     thumb_url: c.thumb_url || '',
     kyc_status: c.kyc_status || 'verified'
