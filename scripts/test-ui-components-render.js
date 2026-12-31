@@ -86,7 +86,7 @@ const printDesignHtml = renderWithProviders(
 );
 
 assert.ok(printDesignHtml.includes('Pledge Print Ticket &amp; Contract Customizer') || printDesignHtml.includes('Pledge Print Ticket & Contract Customizer'), 'Settings must display Pledge Print Customizer title');
-assert.ok(printDesignHtml.includes('Doc &amp; Appraisal Fees') || printDesignHtml.includes('Doc & Appraisal Fees'), 'Settings must have Doc & Appraisal Fees toggle');
+assert.ok(printDesignHtml.includes('Doc &amp; Appraisal Fees') || printDesignHtml.includes('Doc & Fees'), 'Settings must have Doc & Appraisal Fees toggle');
 assert.ok(printDesignHtml.includes('Interest Method (Pre / Post)'), 'Settings must have Interest Method toggle');
 assert.ok(printDesignHtml.includes('EMI Schedule Breakdown'), 'Settings must have EMI Breakdown toggle');
 assert.ok(printDesignHtml.includes('Item Damage / Condition'), 'Settings must have Item Damage toggle');

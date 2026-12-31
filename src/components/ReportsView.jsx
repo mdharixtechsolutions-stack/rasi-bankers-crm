@@ -406,13 +406,13 @@ export default function ReportsView({
         const valueVariance = currentGoldValue - loanTimeGoldValue;
         const principal = Number(p.current_principal_balance ?? p.loan_amount ?? 0);
 
-        const loanTimeLtv = loanTimeGoldValue > 0
+        const loanTiMelntv = loanTimeGoldValue > 0
           ? Number(((principal / loanTimeGoldValue) * 100).toFixed(1))
           : 0;
         const currentLtv = currentGoldValue > 0
           ? Number(((principal / currentGoldValue) * 100).toFixed(1))
           : 0;
-        const ltvDelta = Number((currentLtv - loanTimeLtv).toFixed(1));
+        const ltvDelta = Number((currentLtv - loanTiMelntv).toFixed(1));
 
         const rateTrend = rateDiff > 0 ? 'high' : rateDiff < 0 ? 'low' : 'same';
         const isLtvBreach = p.status !== 'closed' && currentLtv > safeLtvThreshold;
@@ -430,7 +430,7 @@ export default function ReportsView({
           rateDiff,
           rateDiffPct,
           valueVariance,
-          loanTimeLtv,
+          loanTiMelntv,
           currentLtv,
           ltvDelta,
           rateTrend,
@@ -858,7 +858,7 @@ export default function ReportsView({
           `${row.rateDiffPct > 0 ? '+' : ''}${row.rateDiffPct}%`,
           row.valueVariance,
           row.rateTrend === 'high' ? 'Rate High (Value Up)' : row.rateTrend === 'low' ? 'Rate Low (Value Down)' : 'Unchanged',
-          `${row.loanTimeLtv}%`,
+          `${row.loanTiMelntv}%`,
           `${row.currentLtv}%`,
           row.isUnderCollateralized
             ? 'Critical: Principal > Gold Value'
@@ -1338,7 +1338,7 @@ export default function ReportsView({
             K.R ADAGU KADAI
           </div>
           <div className="text-[11px] font-semibold text-slate-700">
-            1A, Mel Veethi, Tiruvarur – 610 001, Tamil Nadu, India. | Contact: 90472 81116
+            1A, Meln Veethi, Tiruvarur – 610 001, Tamil Nadu, India. | Contact: 90472 81116
           </div>
           <div className="text-sm font-bold text-slate-900 mt-1.5 uppercase">
             {reportMeta.title}
@@ -2693,7 +2693,7 @@ export default function ReportsView({
                               </div>
 
                               <div className="text-xs font-mono text-slate-600">
-                                LTV {row.loanTimeLtv}% &rarr;{' '}
+                                LTV {row.loanTiMelntv}% &rarr;{' '}
                                 <strong
                                   className={
                                     row.isLtvBreach

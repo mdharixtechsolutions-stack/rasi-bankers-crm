@@ -12,7 +12,7 @@ export function getAllCompanies(store) {
       company_name: s.company_name || 'K.R ADAGU KADAI',
       short_code: 'RB',
       tagline: s.tagline || 'Authorized Pawn Brokers & Refinance Bankers',
-      address: s.address || '1A, Mel Veethi, Tiruvarur – 610 001, Tamil Nadu, India.',
+      address: s.address || '1A, Meln Veethi, Tiruvarur – 610 001, Tamil Nadu, India.',
       phone: s.phone || '90472 81116',
       email: s.email || 'operations@pledge360.in',
       upi_id: s.upi_id || 'pledge360gold@upi',

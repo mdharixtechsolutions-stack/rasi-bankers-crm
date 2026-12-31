@@ -1021,7 +1021,7 @@ export function StaffSalarySlipView({ locations = [], authUser = null, companyPr
                   {companyProfile?.company_name || 'K.R ADAGU KADAI'}
                 </h2>
                 <p className="text-[11px] text-slate-600">
-                  {companyProfile?.address || '1A, Mel Veethi, Tiruvarur – 610 001, Tamil Nadu, India.'}
+                  {companyProfile?.address || '1A, Meln Veethi, Tiruvarur – 610 001, Tamil Nadu, India.'}
                 </p>
                 <div className="mt-2 inline-block px-3 py-0.5 rounded bg-slate-900 text-white text-[10px] font-black uppercase tracking-wider">
                   MONTHLY SALARY PAYSLIP ({printSlip.month})

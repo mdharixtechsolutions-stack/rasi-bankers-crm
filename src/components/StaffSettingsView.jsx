@@ -212,7 +212,7 @@ export default function StaffSettingsView({
     phone: '90472 81116',
     email: 'operations@pledge360.in',
     upi_id: 'srimurugangold@upi',
-    address: '1A, Mel Veethi, Tiruvarur – 610 001, Tamil Nadu, India.',
+    address: '1A, Meln Veethi, Tiruvarur – 610 001, Tamil Nadu, India.',
     logo_url: '',
     payment_qr_image: '',
     receipt_printer_type: 'laser_a4',
@@ -2922,7 +2922,7 @@ export default function StaffSettingsView({
                                   )}
                                   {pledgePrintDesign.show_branch_details && (
                                     <div className="text-[8px] text-slate-600 mt-0.5">
-                                      {companyProfile?.address || '1A, Mel Veethi, Tiruvarur – 610 001, Tamil Nadu, India.'}
+                                      {companyProfile?.address || '1A, Meln Veethi, Tiruvarur – 610 001, Tamil Nadu, India.'}
                                     </div>
                                   )}
                                   {pledgePrintDesign.show_license_gst && (

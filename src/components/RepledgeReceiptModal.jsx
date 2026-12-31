@@ -30,7 +30,7 @@ export default function RepledgeReceiptModal({ receipt, company, onClose }) {
   const isPayment = !isRelease;
 
   const companyName = company?.company_name || 'K.R ADAGU KADAI';
-  const companyAddress = company?.address || '1A, Mel Veethi, Tiruvarur – 610 001, Tamil Nadu, India.';
+  const companyAddress = company?.address || '1A, Meln Veethi, Tiruvarur – 610 001, Tamil Nadu, India.';
   const companyPhone = company?.phone || '90472 81116';
   const companyLicense = company?.license_no || 'PB/CHN/2026/891';
 
@@ -143,7 +143,7 @@ export default function RepledgeReceiptModal({ receipt, company, onClose }) {
             </div>
           </div>
 
-          {/* Date Timeline & Total Days Elapsed Strip */}
+          {/* Date TiMelnine & Total Days Elapsed Strip */}
           <div className="grid grid-cols-3 gap-2 bg-blue-50/70 border border-blue-200 rounded-xl p-2.5 font-mono text-[11px]">
             <div>
               <span className="block text-[9px] uppercase text-slate-500 font-sans font-bold">Repledge Date</span>

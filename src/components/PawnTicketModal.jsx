@@ -53,6 +53,45 @@ import {
   buildDueReminderMessage
 } from '../utils/whatsappUtils.js';
 
+const indianNumberToWords = (value) => {
+  const number = Math.max(0, Math.floor(Number(value) || 0));
+  const ones = [
+    'Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+    'Seventeen', 'Eighteen', 'Nineteen'
+  ];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  const belowThousand = (n) => {
+    const words = [];
+    if (n >= 100) {
+      words.push(`${ones[Math.floor(n / 100)]} Hundred`);
+      n %= 100;
+    }
+    if (n >= 20) {
+      words.push(tens[Math.floor(n / 10)]);
+      if (n % 10) words.push(ones[n % 10]);
+    } else if (n > 0) {
+      words.push(ones[n]);
+    }
+    return words.join(' ');
+  };
+
+  const groups = [
+    [Math.floor(number / 10000000), 'Crore'],
+    [Math.floor(number / 100000) % 100, 'Lakh'],
+    [Math.floor(number / 1000) % 100, 'Thousand'],
+    [number % 1000, '']
+  ];
+  const words = groups
+    .filter(([amount]) => amount > 0)
+    .map(([amount, unit]) => `${belowThousand(amount)}${unit ? ` ${unit}` : ''}`);
+
+  return words.join(' ') || 'Zero';
+};
+
+const amountInRupeesWords = (value) => `Rupees ${indianNumberToWords(value)} Only`;
+
 const PLEDGE_PRINT_TRANSLATIONS = {
   en: {
     langName: 'English',
@@ -80,7 +119,7 @@ const PLEDGE_PRINT_TRANSLATIONS = {
     totalWt: 'Total Certified Wt',
     loanPrincipal: 'Sanctioned Loan',
     interestRate: 'Interest Rate',
-    charges: 'Doc & Appraisal Fee',
+    charges: 'Doc & Fee',
     netDisbursed: 'Net Cash Disbursed',
     scheme: 'Scheme',
     terms: 'Terms: Monthly interest must be paid regularly. Original receipt is mandatory for gold redemption. Unredeemed articles past due date are subject to statutory public auction under the Pawn Brokers Act.',
@@ -405,7 +444,7 @@ export default function PawnTicketModal({
   const [auctionScheduledDate, setAuctionScheduledDate] = useState(addDaysIso(15));
   const [auctionScheduledTime, setAuctionScheduledTime] = useState('11:00 AM');
   const [auctionVenue, setAuctionVenue] = useState(
-    'K.R ADAGU KADAI, 1A, Mel Veethi, Tiruvarur – 610 001, Tamil Nadu, India.'
+    'K.R ADAGU KADAI, 1A, Meln Veethi, Tiruvarur – 610 001, Tamil Nadu, India.'
   );
   const [auctionNoticeCharges, setAuctionNoticeCharges] = useState(500);
 
@@ -569,7 +608,8 @@ export default function PawnTicketModal({
   const effectiveCompanyRegn =
     effectiveCompany.license_no || effectiveCompany.gst_no || 'PB/CHN/2026/891';
   const effectiveCompanyAddress =
-    effectiveCompany.address || '1A, Mel Veethi, Tiruvarur – 610 001, Tamil Nadu, India.';
+    effectiveCompany.address || '1A, Meln Veethi, Tiruvarur – 610 001, Tamil Nadu, India.';
+  const pledgePrintCompanyAddress = effectiveCompanyAddress.replace(/\bMel(?=\s+Veethi)/i, 'Meln');
   const effectiveCompanyPhone =
     effectiveCompany.phone || '90472 81116';
 
@@ -1863,19 +1903,16 @@ export default function PawnTicketModal({
             const renderTicketCopy = (copyType) => {
               const isCompany = copyType === 'company';
               const copyLabel = isCompany ? t.companyCopy : t.customerCopy;
-              const safeCustodyText = isCompany
-                ? loan.vault_location || t.insuredCustody
-                : isRepledged || (loan.vault_location && loan.vault_location.includes('Bank Custody'))
-                  ? t.insuredCustody
-                  : loan.vault_location || t.insuredCustody;
-
               return (
                 <div
                   className={`pledge360-dual-copy-half border-2 rounded-xl p-3 sm:p-4 bg-white print:rounded-none print:p-2 print:py-1.5 ${isCompany ? 'border-slate-800' : 'border-amber-700'
                     }`}
                 >
                   {/* Compact Copy Header & Letterhead */}
-                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-900 pb-2">
+                  <div className="relative flex flex-wrap items-start justify-between gap-2 border-b border-slate-900 pb-2">
+                    <span className="absolute top-0 right-0 text-[8.5px] font-bold text-slate-700">
+                      L.NO.15/2017-2018
+                    </span>
                     <div className="min-w-0">
                       {ticketPrintDesign.show_company_logo !== false && (
                         <div className="flex items-center gap-2">
@@ -1895,7 +1932,7 @@ export default function PawnTicketModal({
                       {(ticketPrintDesign.show_branch_details !== false || ticketPrintDesign.show_license_gst !== false) && (
                         <p className="text-[9.5px] font-semibold text-slate-700 mt-0.5 leading-tight">
                           {ticketPrintDesign.show_license_gst !== false && `Regn/GST: ${effectiveCompanyRegn} • `}
-                          {ticketPrintDesign.show_branch_details !== false && `${effectiveCompanyAddress} • Ph: ${effectiveCompanyPhone}`}
+                          {ticketPrintDesign.show_branch_details !== false && `${pledgePrintCompanyAddress} • Ph: ${effectiveCompanyPhone}`}
                         </p>
                       )}
                     </div>
@@ -1935,12 +1972,6 @@ export default function PawnTicketModal({
                             <span className="font-mono font-bold text-red-700">{loan.due_date}</span>
                           </div>
                         )}
-                        <div>
-                          <span className="text-[8.5px] uppercase font-bold text-slate-500 block">{t.vaultSafe}</span>
-                          <span className="font-semibold text-slate-800 truncate block" title={safeCustodyText}>
-                            {safeCustodyText}
-                          </span>
-                        </div>
                       </div>
 
                       <div className="px-0.5 space-y-0.5 leading-snug">
@@ -2012,20 +2043,6 @@ export default function PawnTicketModal({
                         </div>
                       )}
 
-                      {ticketPrintDesign.show_qr_code !== false && (
-                        <div className="flex flex-col items-center">
-                          <div className="p-1 rounded-lg bg-white border border-slate-300 shadow-2xs">
-                            <QrCodeCanvas
-                              value={`${typeof window !== 'undefined' ? window.location.origin : ''}/?qr=${encodeURIComponent(loan.pledge_no || '')}`}
-                              size={54}
-                              alt={`Verify QR for ${loan.pledge_no}`}
-                            />
-                          </div>
-                          <span className="text-[8px] font-bold uppercase text-slate-600 mt-0.5">
-                            Verify QR
-                          </span>
-                        </div>
-                      )}
                     </div>
                   </div>
 
@@ -2123,16 +2140,6 @@ export default function PawnTicketModal({
 
                     {/* Financial Summary Box */}
                     <div className="col-span-12 bg-amber-50/70 border border-amber-200 rounded-lg p-2 space-y-1 font-mono text-[10px] pledge360-ticket-financial-summary">
-                      <div className="flex justify-between font-sans text-slate-700">
-                        <span>{t.scheme}:</span>
-                        <strong className="text-slate-900 truncate max-w-[140px]">
-                          {loan.scheme_name || 'Standard'}
-                        </strong>
-                      </div>
-                      <div className="flex justify-between text-slate-700">
-                        <span className="font-sans">{t.interestRate}:</span>
-                        <strong className="text-amber-900">{loan.interest_rate_monthly}% / mo</strong>
-                      </div>
                       {ticketPrintDesign.show_interest_method && (
                         <div className="flex justify-between text-[9px] font-sans">
                           <span className="text-slate-600">Interest Mode:</span>
@@ -2147,7 +2154,7 @@ export default function PawnTicketModal({
                       </div>
                       {ticketPrintDesign.show_doc_appraisal_fees && (
                         <div className="flex justify-between text-slate-600 text-[9px] border-t border-amber-200/80 pt-0.5">
-                          <span>Doc &amp; Appraisal:</span>
+                          <span />
                           <span>
                             Doc: -{formatCurrency(loan.doc_charges || loan.doc_fee || 0)} | Appr: -{formatCurrency(loan.appraisal_fee || 0)}
                           </span>
@@ -2155,7 +2162,7 @@ export default function PawnTicketModal({
                       )}
                       {ticketPrintDesign.show_interest_method && loan.interest_method === 'pre' && (
                         <div className="flex justify-between text-amber-900 text-[9px] font-semibold">
-                          <span>Advance Interest (Mo 1):</span>
+                          <span />
                           <span>-{formatCurrency(loan.advance_interest_deducted || (Number(loan.loan_amount) * Number(loan.interest_rate_monthly || 1.5) / 100))}</span>
                         </div>
                       )}
@@ -2165,11 +2172,13 @@ export default function PawnTicketModal({
                           <span>{formatCurrency(loan.monthly_emi || Math.round(loan.loan_amount / (loan.tenure_months || 6)))}/mo</span>
                         </div>
                       )}
-                      <div className="flex justify-between pt-1 border-t border-amber-300 font-black text-xs text-slate-950">
-                        <span className="font-sans">{t.netDisbursed}:</span>
+                      <div className="flex justify-end pt-1 border-t border-amber-300 font-black text-xs text-slate-950">
                         <span className="text-amber-950">
                           {formatCurrency(loan.net_disbursed_amount || loan.loan_amount)}
                         </span>
+                      </div>
+                      <div className="text-right text-[8px] font-semibold text-slate-600">
+                        Amount in Words: {amountInRupeesWords(loan.net_disbursed_amount || loan.loan_amount)}
                       </div>
                     </div>
                   </div>
@@ -2327,7 +2336,7 @@ export default function PawnTicketModal({
                             <span className="text-[9px] block">Reg/GST: {effectiveCompanyRegn}</span>
                           )}
                           {ticketPrintDesign.show_branch_details !== false && (
-                            <span className="text-[9px] block">{effectiveCompanyAddress} | Ph: {effectiveCompanyPhone}</span>
+                            <span className="text-[9px] block">{pledgePrintCompanyAddress} | Ph: {effectiveCompanyPhone}</span>
                           )}
                         </div>
 
@@ -2370,10 +2379,6 @@ export default function PawnTicketModal({
                         </div>
 
                         <div className="border-b border-dashed border-slate-500 pb-1.5 text-[10px] space-y-0.5">
-                          <div className="flex justify-between">
-                            <span>{t.scheme}:</span>
-                            <span>{loan.scheme_name || 'Standard'} ({loan.interest_rate_monthly}%/m)</span>
-                          </div>
                           {ticketPrintDesign.show_interest_method && (
                             <div className="flex justify-between">
                               <span>Method:</span>
@@ -2386,13 +2391,15 @@ export default function PawnTicketModal({
                           </div>
                           {ticketPrintDesign.show_doc_appraisal_fees && (
                             <div className="flex justify-between text-[9px]">
-                              <span>Doc/Appr Fees:</span>
+                              <span />
                               <span>-{formatCurrency((Number(loan.doc_charges || loan.doc_fee || 0) + Number(loan.appraisal_fee || 0)))}</span>
                             </div>
                           )}
-                          <div className="flex justify-between font-black text-xs pt-1 border-t border-slate-400">
-                            <span>{t.netDisbursed}:</span>
+                          <div className="flex justify-end font-black text-xs pt-1 border-t border-slate-400">
                             <span>{formatCurrency(loan.net_disbursed_amount || loan.loan_amount)}</span>
+                          </div>
+                          <div className="text-right text-[8px] font-semibold text-slate-600">
+                            Amount in Words: {amountInRupeesWords(loan.net_disbursed_amount || loan.loan_amount)}
                           </div>
                         </div>
 
